@@ -8,3 +8,12 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+declare module 'virtual:content' {
+  import type { Post, Resume } from './data/types'
+
+  /** 来自 content/resume.json */
+  export const resume: Resume
+  /** 已解析 frontmatter、已渲染 html、已过滤草稿、按日期倒序 */
+  export const posts: Post[]
+}

@@ -1,0 +1,135 @@
+import { readdir, readFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import matter from 'gray-matter'
+import MarkdownIt from 'markdown-it'
+import type { ModuleNode, Plugin, ViteDevServer } from 'vite'
+import type { Post, Resume } from './src/data/types'
+
+const VIRTUAL_ID = 'virtual:content'
+const RESOLVED_ID = '\0' + VIRTUAL_ID
+
+const md = new MarkdownIt({
+  html: false,
+  linkify: true,
+  typographer: true,
+})
+
+interface ParsedPost extends Post {
+  draft: boolean
+}
+
+interface Frontmatter {
+  title?: string
+  date?: string | Date
+  tags?: string[]
+  description?: string
+  draft?: boolean
+}
+
+function toIsoDate(value: unknown): string {
+  if (!value) return ''
+  const date = value instanceof Date ? value : new Date(String(value))
+  return Number.isNaN(date.getTime()) ? String(value) : date.toISOString().slice(0, 10)
+}
+
+function slugFromFile(file: string): string {
+  return file.replace(/\.md$/, '')
+}
+
+function parsePost(file: string, raw: string): ParsedPost {
+  const { data, content } = matter(raw)
+  const frontmatter = data as Frontmatter
+  const slug = slugFromFile(file)
+
+  return {
+    slug,
+    title: frontmatter.title ?? slug,
+    date: toIsoDate(frontmatter.date),
+    tags: frontmatter.tags ?? [],
+    description: frontmatter.description ?? '',
+    html: md.render(content),
+    draft: frontmatter.draft === true,
+  }
+}
+
+async function readContent(
+  root: string,
+): Promise<{ resume: Resume; posts: Post[] }> {
+  const contentDir = join(root, 'content')
+  const postsDir = join(contentDir, 'posts')
+
+  const resumeRaw = await readFile(join(contentDir, 'resume.json'), 'utf-8')
+  const resume = JSON.parse(resumeRaw) as Resume
+
+  const files = (await readdir(postsDir)).filter((file) => file.endsWith('.md'))
+  const parsed = await Promise.all(
+    files.map(async (file) => parsePost(file, await readFile(join(postsDir, file), 'utf-8'))),
+  )
+
+  const posts: Post[] = parsed
+    .filter((post) => !post.draft)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map(({ draft: _draft, ...post }) => post)
+
+  return { resume, posts }
+}
+
+function toModuleSource(data: { resume: Resume; posts: Post[] }): string {
+  return [
+    `export const resume = ${JSON.stringify(data.resume)}`,
+    `export const posts = ${JSON.stringify(data.posts)}`,
+  ].join('\n')
+}
+
+export default function contentPlugin(): Plugin {
+  let root = process.cwd()
+  let cached: string | null = null
+
+  async function getModuleSource(): Promise<string> {
+    if (!cached) {
+      const data = await readContent(root)
+      cached = toModuleSource(data)
+    }
+    return cached
+  }
+
+  function invalidate(): void {
+    cached = null
+  }
+
+  function isContentFile(file: string): boolean {
+    return resolve(file).startsWith(resolve(root, 'content'))
+  }
+
+  async function handleContentChange(server: ViteDevServer): Promise<void> {
+    invalidate()
+
+    const mod = server.moduleGraph.getModuleById(RESOLVED_ID) as ModuleNode | undefined
+    if (mod) {
+      server.moduleGraph.invalidateModule(mod)
+    }
+    server.ws.send({ type: 'full-reload' })
+  }
+
+  return {
+    name: 'dx-folio:content',
+    configResolved(config) {
+      root = config.root
+    },
+    resolveId(id) {
+      if (id === VIRTUAL_ID) return RESOLVED_ID
+      return null
+    },
+    async load(id) {
+      if (id !== RESOLVED_ID) return null
+      return getModuleSource()
+    },
+    buildStart() {
+      invalidate()
+    },
+    async handleHotUpdate({ file, server }) {
+      if (!isContentFile(file)) return
+      await handleContentChange(server)
+    },
+  }
+}

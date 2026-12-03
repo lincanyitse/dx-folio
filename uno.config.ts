@@ -1,6 +1,6 @@
-import { defineConfig, presetAttributify, presetUno, transformerDirectives } from 'unocss'
+import { defineConfig, presetAttributify, presetWind3, transformerDirectives } from 'unocss'
 
 export default defineConfig({
-  presets: [presetUno(), presetAttributify()],
+  presets: [presetWind3(), presetAttributify()],
   transformers: [transformerDirectives()],
 })
