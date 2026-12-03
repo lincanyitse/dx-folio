@@ -11,6 +11,7 @@ export function SeoHead({ title, description, jsonLd }: SeoHeadProps) {
     <Head>
       <title>{title}</title>
       {description && <meta name="description" content={description} />}
+      <link rel="alternate" type="application/rss+xml" title="dx-folio RSS" href="/feed.xml" />
       {jsonLd && (
         <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>
       )}

@@ -112,6 +112,7 @@ dist/
 ├── 404.html                       # 静态托管的路由兜底（index.html 的副本）
 ├── sitemap.xml                    # 由 scripts/generate-static-files.mjs 生成
 ├── robots.txt                     # 指向 sitemap.xml
+├── feed.xml                       # RSS 2.0 订阅源
 ├── static-loader-data/            # 各路由 loader 的序列化结果
 └── assets/
 ```
@@ -123,6 +124,8 @@ dist/
 - **静态标题与描述** — 每个路由经 `<Head>` 注入唯一的 `<title>` 与 `meta[name=description]`。
 - **JSON-LD** — 文章页输出 Schema.org `Article` 结构化数据（`headline` / `datePublished` / `description` / `author` / `mainEntityOfPage`）。
 - **sitemap / robots** — 构建后由 `scripts/generate-static-files.mjs` 生成，包含首页、博客列表、关于页与全部已发布文章（草稿自动排除）。
+- **RSS 2.0** — 同一脚本生成 `dist/feed.xml`，每页 `<head>` 注入 `<link rel="alternate" type="application/rss+xml">`。条目使用 frontmatter 的 `description` 作摘要，不内嵌全文。
+- **代码高亮** — 构建期用 Shiki（`vitesse-dark`）着色，输出内联样式，客户端零负担。支持 `ts/js/tsx/jsx/vue/css/html/json/bash/shell/markdown/yaml/diff/text`，未知语言回退纯文本。
 - **站点域名** — 通过 `VITE_SITE_URL` 配置，未配置时回退 `http://localhost:5173`。生成脚本会依次读取 shell 环境变量、`.env.local`、`.env.production`、`.env`。
 
 ## 路由

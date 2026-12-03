@@ -51,9 +51,12 @@ async function readPosts() {
     const raw = await readFile(join(POSTS, file), 'utf-8')
     const { data } = matter(raw)
     if (data.draft === true) continue
+    const slug = file.replace(/\.md$/, '')
     posts.push({
-      slug: file.replace(/\.md$/, ''),
+      slug,
       date: toIsoDate(data.date),
+      title: data.title ?? slug,
+      description: data.description ?? '',
     })
   }
 
@@ -98,6 +101,49 @@ Sitemap: ${siteUrl}/sitemap.xml
 `
 }
 
+/** CDATA 中出现 ]]> 会提前闭合，拆成两段 CDATA 拼回等价的文本。 */
+function cdata(value) {
+  return `<![CDATA[${String(value).replace(/]]>/g, ']]]]><![CDATA[>')}]]>`
+}
+
+function toRfc822(isoDate) {
+  if (!isoDate) return ''
+  const date = new Date(`${isoDate}T00:00:00Z`)
+  return Number.isNaN(date.getTime()) ? '' : date.toUTCString()
+}
+
+function buildFeed(siteUrl, posts) {
+  const latest = posts[0]?.date
+  const lastBuild = toRfc822(latest) || new Date().toUTCString()
+
+  const items = posts
+    .map((post) => {
+      const link = `${siteUrl}/blog/${post.slug}`
+      return `    <item>
+      <title>${escapeXml(post.title)}</title>
+      <link>${escapeXml(link)}</link>
+      <guid isPermaLink="true">${escapeXml(link)}</guid>
+      <pubDate>${toRfc822(post.date)}</pubDate>
+      <description>${cdata(post.description)}</description>
+    </item>`
+    })
+    .join('\n')
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>dx-folio</title>
+    <link>${escapeXml(siteUrl)}/</link>
+    <description>个人简历与技术博客</description>
+    <language>zh-CN</language>
+    <lastBuildDate>${lastBuild}</lastBuildDate>
+    <atom:link href="${escapeXml(siteUrl)}/feed.xml" rel="self" type="application/rss+xml"/>
+${items}
+  </channel>
+</rss>
+`
+}
+
 async function main() {
   const rawSiteUrl = await readEnvVar('VITE_SITE_URL')
   const siteUrl = (rawSiteUrl || FALLBACK_SITE_URL).replace(/\/+$/, '')
@@ -106,9 +152,10 @@ async function main() {
 
   await writeFile(join(DIST, 'sitemap.xml'), buildSitemap(siteUrl, posts), 'utf-8')
   await writeFile(join(DIST, 'robots.txt'), buildRobots(siteUrl), 'utf-8')
+  await writeFile(join(DIST, 'feed.xml'), buildFeed(siteUrl, posts), 'utf-8')
   await copyFile(join(DIST, 'index.html'), join(DIST, '404.html'))
 
-  console.log(`[static-files] sitemap.xml, robots.txt, 404.html generated (site: ${siteUrl}, posts: ${posts.length})`)
+  console.log(`[static-files] sitemap.xml, robots.txt, feed.xml, 404.html generated (site: ${siteUrl}, posts: ${posts.length})`)
 }
 
 main().catch((error) => {
