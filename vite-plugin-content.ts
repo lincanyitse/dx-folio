@@ -2,17 +2,36 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import matter from 'gray-matter'
 import MarkdownIt from 'markdown-it'
+import { createHighlighter, type Highlighter } from 'shiki'
 import type { ModuleNode, Plugin, ViteDevServer } from 'vite'
 import type { Post, Resume } from './src/data/types'
 
 const VIRTUAL_ID = 'virtual:content'
 const RESOLVED_ID = '\0' + VIRTUAL_ID
 
-const md = new MarkdownIt({
-  html: false,
-  linkify: true,
-  typographer: true,
-})
+const SHIKI_THEME = 'vitesse-dark'
+const SHIKI_LANGS = [
+  'ts', 'js', 'tsx', 'jsx', 'vue', 'css', 'html', 'json', 'bash', 'shell', 'markdown', 'yaml', 'diff', 'text',
+]
+
+let highlighter: Highlighter | null = null
+
+function createMd(): InstanceType<typeof MarkdownIt> {
+  return new MarkdownIt({
+    html: false,
+    linkify: true,
+    typographer: true,
+    highlight(code, lang) {
+      if (!highlighter) return ''
+      if (!code.trim()) return ''
+
+      const language = lang && highlighter.getLoadedLanguages().includes(lang) ? lang : 'text'
+      return highlighter.codeToHtml(code, { lang: language, theme: SHIKI_THEME })
+    },
+  })
+}
+
+const md = createMd()
 
 interface ParsedPost extends Post {
   draft: boolean
@@ -52,11 +71,21 @@ function parsePost(file: string, raw: string): ParsedPost {
   }
 }
 
+async function ensureHighlighter(): Promise<void> {
+  if (highlighter) return
+  highlighter = await createHighlighter({
+    themes: [SHIKI_THEME],
+    langs: SHIKI_LANGS,
+  })
+}
+
 async function readContent(
   root: string,
 ): Promise<{ resume: Resume; posts: Post[] }> {
   const contentDir = join(root, 'content')
   const postsDir = join(contentDir, 'posts')
+
+  await ensureHighlighter()
 
   const resumeRaw = await readFile(join(contentDir, 'resume.json'), 'utf-8')
   const resume = JSON.parse(resumeRaw) as Resume

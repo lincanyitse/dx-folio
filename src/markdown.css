@@ -57,11 +57,15 @@
 }
 
 .markdown-body pre {
-  background: #f6f8fa;
+  /* 背景色由 shiki 内联样式提供，这里不再覆盖，避免与高亮主题冲突 */
   padding: 1em;
   border-radius: 6px;
   overflow-x: auto;
   margin: 1.2em 0;
+}
+
+.markdown-body pre.shiki {
+  background-color: #121212;
 }
 
 .markdown-body pre code {
@@ -69,6 +73,7 @@
   padding: 0;
   font-size: 0.85em;
   line-height: 1.6;
+  color: inherit;
 }
 
 .markdown-body blockquote {
