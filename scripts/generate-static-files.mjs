@@ -1,4 +1,4 @@
-import { copyFile, readdir, readFile, writeFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import matter from 'gray-matter'
 
@@ -144,6 +144,38 @@ ${items}
 `
 }
 
+/**
+ * 极简 404：只保留 html 骨架 + 资源引用，不含预渲染内容与 loaderData。
+ * 资源路径从构建好的 index.html 提取，哈希自动跟随构建结果。
+ */
+async function build404(htmlEntry) {
+  const indexHtml = await readFile(htmlEntry, 'utf-8')
+
+  const scripts = indexHtml.match(/<script[^>]*type="module"[^>]*src="[^"]*"[^>]*><\/script>/g) ?? []
+  const stylesheets = indexHtml.match(/<link[^>]*rel="stylesheet"[^>]*>/g) ?? []
+  const hashMatch = indexHtml.match(/__VITE_REACT_SSG_HASH__\s*=\s*'([^']+)'/)
+
+  const hashScript = hashMatch
+    ? `    <script>window.__VITE_REACT_SSG_HASH__ = '${hashMatch[1]}'</script>\n`
+    : ''
+
+  return `<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>404 · dx-folio</title>
+${stylesheets.map((tag) => `    ${tag.trim()}`).join('\n')}
+  </head>
+  <body>
+    <div id="root"></div>
+${scripts.map((tag) => `    ${tag.trim()}`).join('\n')}
+${hashScript}  </body>
+</html>
+`
+}
+
 async function main() {
   const rawSiteUrl = await readEnvVar('VITE_SITE_URL')
   const siteUrl = (rawSiteUrl || FALLBACK_SITE_URL).replace(/\/+$/, '')
@@ -153,7 +185,7 @@ async function main() {
   await writeFile(join(DIST, 'sitemap.xml'), buildSitemap(siteUrl, posts), 'utf-8')
   await writeFile(join(DIST, 'robots.txt'), buildRobots(siteUrl), 'utf-8')
   await writeFile(join(DIST, 'feed.xml'), buildFeed(siteUrl, posts), 'utf-8')
-  await copyFile(join(DIST, 'index.html'), join(DIST, '404.html'))
+  await writeFile(join(DIST, '404.html'), await build404(join(DIST, 'index.html')), 'utf-8')
 
   console.log(`[static-files] sitemap.xml, robots.txt, feed.xml, 404.html generated (site: ${siteUrl}, posts: ${posts.length})`)
 }

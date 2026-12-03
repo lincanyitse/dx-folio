@@ -109,7 +109,7 @@ dist/
 ├── blog/index.html                # /blog
 ├── blog/hello-world/index.html    # /blog/hello-world
 ├── about/index.html               # /about
-├── 404.html                       # 静态托管的路由兜底（index.html 的副本）
+├── 404.html                       # 极简兜底页（无预渲染内容，客户端渲染 NotFoundPage）
 ├── sitemap.xml                    # 由 scripts/generate-static-files.mjs 生成
 ├── robots.txt                     # 指向 sitemap.xml
 ├── feed.xml                       # RSS 2.0 订阅源
@@ -117,7 +117,7 @@ dist/
 └── assets/
 ```
 
-`404` 通配路由不预渲染；`404.html` 用于 GitHub Pages / Netlify / Vercel 等在未命中路由时兜底，客户端加载后会按真实路径渲染 `NotFoundPage`。
+`404` 通配路由不预渲染；`404.html` 只含 HTML 骨架与资源引用（约 0.5 KB），不含任何预渲染内容，因此不会闪现首页。客户端加载后按真实路径渲染 `NotFoundPage`。
 
 ## SEO
 
@@ -213,7 +213,7 @@ draft: false
 
 页面组件不允许直接 `import` 内容文件，所有读取都走 `dataSource`。
 
-> **Markdown 与 UnoCSS**：`markdown-it` 输出的 HTML 不带 class，正文样式全部由 `src/markdown.css` 提供。若在 Markdown 里手写 UnoCSS 类名，需要在 `uno.config.ts` 配置 `safelist`（UnoCSS 默认不扫描 `content/` 下的 `.md`）。
+> **Markdown 与 UnoCSS**：`markdown-it` 输出的 HTML 不带 class，正文样式主要由 `src/markdown.css` 提供。若在 Markdown 里写 HTML 并带 UnoCSS 类（如 `<div class="bg-red-500">`），`uno.config.ts` 的 `content.filesystem: ['content/**/*.md']` 会提取并生成对应样式。注意 `markdown-it` 配置了 `html: false`，正文中的原始 HTML 标签会被转义而非渲染。
 
 ## 路线图
 
@@ -226,15 +226,30 @@ draft: false
 - [x] sitemap 与 robots
 - [x] 文章页 JSON-LD 结构化数据
 - [x] 实现 `apiSource`（`fetch(VITE_API_BASE_URL)`）+ 错误边界
-- [ ] Markdown 内 UnoCSS 类名 safelist
+- [x] 代码高亮（Shiki，构建期）
+- [x] RSS 2.0 订阅源
+- [x] 极简 404 页
+- [ ] 全文 RSS（`content:encoded`）
+- [ ] 文章分页 / 标签页
+- [x] Markdown 内 UnoCSS 类名提取（`content.filesystem`）
 - [ ] 404 页预渲染策略
 
 ## 已知限制
 
 - `dev` 走客户端渲染（CSR）；SSG 只作用于 `build`。这是为了保留简单的 HMR。
-- `404.html` 是 `index.html` 的副本，首屏可能短暂闪现首页内容，随后由客户端渲染 `NotFoundPage`。
+- 部分托管平台需要额外配置才能对深层路径返回 `404.html`；未配置时可能回退到根 `index.html`。
 - `VITE_DATA_SOURCE=api` 时，静态 HTML 仍是构建期的本地内容；接口数据在 hydration 后接管，因此首屏可能与最终内容不同。
 - 动态路由依赖 `getStaticPaths`，新增文章后需重新构建才会生成对应静态页。
+
+## 上线检查清单
+
+- [ ] 设置真实域名：`.env.production` 或托管平台环境变量中写入 `VITE_SITE_URL=https://<真实域名>`
+- [ ] 确认 `VITE_DATA_SOURCE`（`local` / `api`）；若为 `api`，同时设置 `VITE_API_BASE_URL`
+- [ ] `npm run build` 后检查 `dist/sitemap.xml`、`dist/robots.txt`、`dist/feed.xml` 中的 URL 均为真实域名
+- [ ] 确认 `dist/404.html` 存在，且托管平台已配置 404 回退（Netlify / Vercel 自动，GitHub Pages 自动）
+- [ ] 在 [Rich Results Test](https://search.google.com/test/rich-results) 验证文章页 JSON-LD
+- [ ] 把 `sitemap.xml` 提交到 Google Search Console / Bing Webmaster
+- [ ] 本地用 `npm run preview` 过一遍所有路由（含 404）
 
 ## License
 
