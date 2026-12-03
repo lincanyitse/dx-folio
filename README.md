@@ -54,10 +54,10 @@ npm run dev
 
 ```bash
 npm run build     # tsc --noEmit && vite-react-ssg build（预渲染所有路由）
-npm run preview   # 预览 dist/
+npm run preview   # serve dist
 ```
 
-> `vite preview` 按 SPA 回退解析路径，访问深链请带尾斜杠，例如 <http://localhost:4173/blog/hello-world/>。部署到 Netlify / Vercel / Nginx 等支持目录索引的托管时，无尾斜杠会自动重定向，无需额外配置。若需本地按生产语义验证，可用 `npx serve dist`。
+> `preview` 使用 `serve dist`（**不加 `-s`**）。SSG 产出的 `dist/blog/index.html` 等目录结构需要按文件系统解析；`serve -s dist` 会把所有路径回退到首页，导致深链显示错误内容。访问 `/blog/hello-world` 无需尾斜杠。
 
 ## npm scripts
 
@@ -210,6 +210,8 @@ draft: false
 
 页面组件不允许直接 `import` 内容文件，所有读取都走 `dataSource`。
 
+> **Markdown 与 UnoCSS**：`markdown-it` 输出的 HTML 不带 class，正文样式全部由 `src/markdown.css` 提供。若在 Markdown 里手写 UnoCSS 类名，需要在 `uno.config.ts` 配置 `safelist`（UnoCSS 默认不扫描 `content/` 下的 `.md`）。
+
 ## 路线图
 
 - [x] ContentSource 接口 + localSource
@@ -227,7 +229,8 @@ draft: false
 ## 已知限制
 
 - `dev` 走客户端渲染（CSR）；SSG 只作用于 `build`。这是为了保留简单的 HMR。
-- `vite preview` 不处理无尾斜杠深链，见上文「快速开始」的说明。
+- `404.html` 是 `index.html` 的副本，首屏可能短暂闪现首页内容，随后由客户端渲染 `NotFoundPage`。
+- `VITE_DATA_SOURCE=api` 时，静态 HTML 仍是构建期的本地内容；接口数据在 hydration 后接管，因此首屏可能与最终内容不同。
 - 动态路由依赖 `getStaticPaths`，新增文章后需重新构建才会生成对应静态页。
 
 ## License
