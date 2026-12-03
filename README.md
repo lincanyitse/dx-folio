@@ -159,9 +159,29 @@ export const dataSource: ContentSource =
 | 变量 | 行为 |
 | --- | --- |
 | `VITE_DATA_SOURCE=local`（默认） | 读取 `content/` 下的本地文件 |
-| `VITE_DATA_SOURCE=api` | 使用 `apiSource`，当前所有方法直接抛错（占位） |
+| `VITE_DATA_SOURCE=api` | 运行时通过 `fetch` 请求 `VITE_API_BASE_URL` |
 
 > 数据源通过 `import.meta.env` 在构建期注入，**切换后必须重新构建**（或重启 dev server）才会生效。
+
+### 切换 API 数据源
+
+```bash
+VITE_DATA_SOURCE=api
+VITE_API_BASE_URL=https://your-api.example.com
+```
+
+后端需提供三个端点，返回结构与 `src/data/types.ts` 一致：
+
+| 方法 | 路径 | 返回 |
+| --- | --- | --- |
+| GET | `/resume` | `Resume` |
+| GET | `/posts` | `PostSummary[]` |
+| GET | `/posts/:slug` | `Post`，不存在时返回 404 |
+
+注意两点：
+
+1. **构建期始终使用本地内容**。SSG 预渲染在 Node 中执行、没有 `window`，`dataSource` 会强制走 `localSource`，保证 `npm run build` 不依赖外部 API。
+2. **客户端 hydration 后会切换到 API**。`vite-react-ssg` 默认会把路由 loader 替换成「读取构建期快照」的版本，因此 `src/main.tsx` 在 API 模式下会把 loader 换回真实数据源并触发一次 `revalidate()`。接口不可用时由 `ErrorPage`（根路由 `errorElement`）接管，不会白屏。
 
 配置方式：复制 `.env.example` 为 `.env.local`，按需修改：
 
@@ -200,7 +220,7 @@ draft: false
 - [x] 接入 `vite-react-ssg`，预渲染所有路由
 - [x] sitemap 与 robots
 - [x] 文章页 JSON-LD 结构化数据
-- [ ] 实现 `apiSource`（`fetch(VITE_API_BASE_URL)`）
+- [x] 实现 `apiSource`（`fetch(VITE_API_BASE_URL)`）+ 错误边界
 - [ ] Markdown 内 UnoCSS 类名 safelist
 - [ ] 404 页预渲染策略
 
