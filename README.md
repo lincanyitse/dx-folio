@@ -11,7 +11,7 @@
 
 dx-folio 是一个用 Markdown 与 JSON 驱动内容的个人站点骨架。页面组件只依赖统一的 `ContentSource` 接口，因此可以在「本地文件」与「远程 API」两种数据源之间切换，而不改动任何页面代码。
 
-当前处于 **骨架阶段**：路由、数据层、SEO 基础能力已就位，静态化（SSG）尚在规划中。
+当前处于 **骨架阶段**：路由、数据层、SEO 基础与静态化（SSG）已就位，每个路由在构建期预渲染为静态 HTML。
 
 ---
 
@@ -20,7 +20,8 @@ dx-folio 是一个用 Markdown 与 JSON 驱动内容的个人站点骨架。页�
 - **内容与渲染分离** — 简历存 JSON、文章存 Markdown，改内容不需要碰组件代码。
 - **统一数据源接口** — `ContentSource` 抽象出 `getResume` / `getPosts` / `getPostBySlug`，通过环境变量切换实现。
 - **草稿过滤** — frontmatter 中 `draft: true` 的文章不会出现在列表，直链也不可访问。
-- **SEO 基础** — 每个页面独立设置 `document.title` 与 `meta[name=description]`。
+- **构建期解析** — Markdown 在构建时由 Vite 插件解析为虚拟模块，解析器不进客户端 bundle。
+- **静态化 SEO** — 每个路由预渲染为静态 HTML，`<title>` 与 description 直接写入产物，禁用 JS 仍可阅读。
 - **样式零框架** — UnoCSS 原子类 + 少量 Markdown 排版样式，不引入 UI 库。
 - **TypeScript 严格模式** — `strict` + `noUnusedLocals` + `verbatimModuleSyntax`，`tsc --noEmit` 全量校验。
 
@@ -30,11 +31,11 @@ dx-folio 是一个用 Markdown 与 JSON 驱动内容的个人站点骨架。页�
 | --- | --- |
 | 构建 | [Vite](https://vite.dev) 8 |
 | 框架 | React 18.3 + TypeScript 7 |
-| 路由 | [react-router-dom](https://reactrouter.com) v6（导出 `routes` 数组，便于接入 SSG） |
-| 内容解析 | [gray-matter](https://github.com/jonschlinkert/gray-matter) + [markdown-it](https://github.com/markdown-it/markdown-it) |
-| 内容读取 | `import.meta.glob` |
-| 样式 | [UnoCSS](https://unocss.dev)（`presetUno` + `presetAttributify` + `transformerDirectives`） |
-| 静态化 | [vite-react-ssg](https://github.com/Daydreamer-riri/vite-react-ssg)（已安装，尚未启用） |
+| 路由 | [react-router-dom](https://reactrouter.com) v6（导出 `routes` 数组，供 SSG 复用） |
+| 内容解析 | [gray-matter](https://github.com/jonschlinkert/gray-matter) + [markdown-it](https://github.com/markdown-it/markdown-it)（构建期，Node 侧） |
+| 内容读取 | 自定义 Vite 插件 → 虚拟模块 `virtual:content` |
+| 样式 | [UnoCSS](https://unocss.dev)（`presetWind3` + `presetAttributify` + `transformerDirectives`） |
+| 静态化 | [vite-react-ssg](https://github.com/Daydreamer-riri/vite-react-ssg)（构建期预渲染 + 客户端 hydration） |
 
 ## 快速开始
 
@@ -52,9 +53,11 @@ npm run dev
 生产构建：
 
 ```bash
-npm run build     # tsc --noEmit && vite build
+npm run build     # tsc --noEmit && vite-react-ssg build（预渲染所有路由）
 npm run preview   # 预览 dist/
 ```
+
+> `vite preview` 按 SPA 回退解析路径，访问深链请带尾斜杠，例如 <http://localhost:4173/blog/hello-world/>。部署到 Netlify / Vercel / Nginx 等支持目录索引的托管时，无尾斜杠会自动重定向，无需额外配置。若需本地按生产语义验证，可用 `npx serve dist`。
 
 ## npm scripts
 
@@ -78,24 +81,39 @@ dx-folio/
 ├── src/
 │   ├── components/
 │   │   ├── Layout.tsx        # Header / Outlet / Footer
-│   │   └── SeoHead.tsx       # title + meta description
+│   │   └── SeoHead.tsx       # 通过 <Head> 写入 title / meta description
 │   ├── data/                 # 数据访问层
 │   │   ├── types.ts          # Resume / Post / PostSummary / ContentSource
-│   │   ├── localSource.ts    # 本地文件实现
+│   │   ├── localSource.ts    # 读取 virtual:content
 │   │   ├── apiSource.ts      # 远程 API 实现（占位）
 │   │   └── index.ts          # 按环境变量选择并导出 dataSource
-│   ├── pages/                # 5 个页面组件
-│   ├── router/index.tsx      # routes 数组
-│   ├── App.tsx               # RouterProvider
-│   ├── main.tsx              # 入口
-│   ├── buffer-polyfill.ts    # 浏览器端 Buffer 垫片（gray-matter 依赖）
+│   ├── pages/                # 5 个页面组件（数据经 useLoaderData 获取）
+│   ├── router/index.tsx      # routes 数组 + 各路由 loader / getStaticPaths
+│   ├── main.tsx              # 入口：ViteReactSSG({ routes })
 │   ├── markdown.css          # Markdown 正文排版
-│   └── env.d.ts              # ImportMetaEnv 类型
+│   └── env.d.ts              # ImportMetaEnv 与 virtual:content 类型
+├── vite-plugin-content.ts    # 构建期解析 content/，暴露 virtual:content
 ├── uno.config.ts
 ├── vite.config.ts
 ├── tsconfig.json
 └── package.json
 ```
+
+## 构建产物
+
+`npm run build` 生成：
+
+```text
+dist/
+├── index.html                     # /
+├── blog/index.html                # /blog
+├── blog/hello-world/index.html    # /blog/hello-world
+├── about/index.html               # /about
+├── static-loader-data/            # 各路由 loader 的序列化结果
+└── assets/
+```
+
+`404` 通配路由不预渲染（静态托管通常配合自定义 404.html 处理）。
 
 ## 路由
 
@@ -106,6 +124,17 @@ dx-folio/
 | `/blog/:slug` | `BlogPostPage` | 文章详情，Markdown 渲染为 HTML |
 | `/about` | `AboutPage` | 静态文案 |
 | `*` | `NotFoundPage` | 404 |
+
+## 内容管线
+
+`vite-plugin-content.ts` 在构建期（`buildStart`）读取 `content/`：
+
+1. `content/resume.json` → 直接解析为对象；
+2. `content/posts/*.md` → `gray-matter` 解析 frontmatter、`markdown-it` 渲染 HTML；
+3. 过滤 `draft: true`，按 `date` 倒序；
+4. 通过虚拟模块 `virtual:content` 导出 `{ resume, posts }`。
+
+因此 `gray-matter` / `markdown-it` 只运行在 Node 侧，**不进入客户端 bundle**，也不需要 Buffer 垫片。开发模式下修改 `content/` 会触发整页刷新。
 
 ## 数据源切换
 
@@ -157,18 +186,19 @@ draft: false
 - [x] 路由与五个页面
 - [x] SeoHead（title / meta description）
 - [x] UnoCSS 接入
-- [ ] 接入 `vite-react-ssg`，输出静态 HTML（配合 `routes` 数组）
+- [x] 构建期内容管线（`virtual:content`）
+- [x] 接入 `vite-react-ssg`，预渲染所有路由
 - [ ] sitemap 与 robots
 - [ ] 文章页 JSON-LD 结构化数据
 - [ ] 实现 `apiSource`（`fetch(VITE_API_BASE_URL)`）
 - [ ] Markdown 内 UnoCSS 类名 safelist
-- [ ] 构建体积优化（gray-matter 目前为主要体积来源）
+- [ ] 404 页预渲染策略
 
 ## 已知限制
 
-- 当前为纯 CSR，首屏依赖 JS 执行；SEO 需要后续 SSG 补齐。
-- `gray-matter` 在浏览器端依赖 Node 的 `Buffer`，已通过 `src/buffer-polyfill.ts` 注入 `buffer` 包垫片。
-- 构建时会出现两条来自 `gray-matter` 自身的警告（`eval` 使用、chunk 体积），不影响产物运行。
+- `dev` 走客户端渲染（CSR）；SSG 只作用于 `build`。这是为了保留简单的 HMR。
+- `vite preview` 不处理无尾斜杠深链，见上文「快速开始」的说明。
+- 动态路由依赖 `getStaticPaths`，新增文章后需重新构建才会生成对应静态页。
 
 ## License
 

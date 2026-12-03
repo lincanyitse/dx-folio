@@ -1,49 +1,11 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { dataSource } from '../data'
+import { Link, useLoaderData } from 'react-router-dom'
 import type { Post } from '../data/types'
 import { SeoHead } from '../components/SeoHead'
 
-type State = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; post: Post | null }
-
 export function BlogPostPage() {
-  const { slug } = useParams<{ slug: string }>()
-  const [state, setState] = useState<State>({ status: 'loading' })
+  const post = useLoaderData() as Post | null
 
-  useEffect(() => {
-    if (!slug) {
-      setState({ status: 'ready', post: null })
-      return
-    }
-
-    let cancelled = false
-    setState({ status: 'loading' })
-
-    dataSource
-      .getPostBySlug(slug)
-      .then((post) => {
-        if (!cancelled) setState({ status: 'ready', post })
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setState({ status: 'error', message: err instanceof Error ? err.message : String(err) })
-        }
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [slug])
-
-  if (state.status === 'loading') {
-    return <p className="text-neutral-500">加载中…</p>
-  }
-
-  if (state.status === 'error') {
-    return <p className="text-red-600">加载失败：{state.message}</p>
-  }
-
-  if (!state.post) {
+  if (!post) {
     return (
       <div>
         <SeoHead title="文章不存在 · dx-folio" />
@@ -54,8 +16,6 @@ export function BlogPostPage() {
       </div>
     )
   }
-
-  const post = state.post
 
   return (
     <article>

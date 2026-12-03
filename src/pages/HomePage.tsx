@@ -1,26 +1,9 @@
-import { useEffect, useState } from 'react'
-import { dataSource } from '../data'
+import { useLoaderData } from 'react-router-dom'
 import type { Resume } from '../data/types'
 import { SeoHead } from '../components/SeoHead'
 
 export function HomePage() {
-  const [resume, setResume] = useState<Resume | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    dataSource
-      .getResume()
-      .then(setResume)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
-  }, [])
-
-  if (error) {
-    return <p className="text-red-600">加载失败：{error}</p>
-  }
-
-  if (!resume) {
-    return <p className="text-neutral-500">加载中…</p>
-  }
+  const resume = useLoaderData() as Resume
 
   return (
     <div>

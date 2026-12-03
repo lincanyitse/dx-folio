@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { Head } from 'vite-react-ssg'
 
 interface SeoHeadProps {
   title: string
@@ -6,19 +6,10 @@ interface SeoHeadProps {
 }
 
 export function SeoHead({ title, description }: SeoHeadProps) {
-  useEffect(() => {
-    document.title = title
-
-    if (!description) return
-
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
-    if (!meta) {
-      meta = document.createElement('meta')
-      meta.name = 'description'
-      document.head.appendChild(meta)
-    }
-    meta.content = description
-  }, [title, description])
-
-  return null
+  return (
+    <Head>
+      <title>{title}</title>
+      {description && <meta name="description" content={description} />}
+    </Head>
+  )
 }

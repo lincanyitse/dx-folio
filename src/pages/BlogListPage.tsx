@@ -1,30 +1,18 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { dataSource } from '../data'
+import { Link, useLoaderData } from 'react-router-dom'
 import type { PostSummary } from '../data/types'
 import { SeoHead } from '../components/SeoHead'
 
 export function BlogListPage() {
-  const [posts, setPosts] = useState<PostSummary[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    dataSource
-      .getPosts()
-      .then(setPosts)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
-  }, [])
+  const posts = useLoaderData() as PostSummary[]
 
   return (
     <div>
       <SeoHead title="博客 · dx-folio" description="技术随笔与工程实践记录。" />
       <h1 className="text-2xl font-bold text-neutral-900 mb-6">博客</h1>
 
-      {error && <p className="text-red-600">加载失败：{error}</p>}
-      {!error && !posts && <p className="text-neutral-500">加载中…</p>}
-      {posts && posts.length === 0 && <p className="text-neutral-500">还没有文章。</p>}
+      {posts.length === 0 && <p className="text-neutral-500">还没有文章。</p>}
 
-      {posts && posts.length > 0 && (
+      {posts.length > 0 && (
         <ul className="space-y-6">
           {posts.map((post) => (
             <li key={post.slug}>

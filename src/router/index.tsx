@@ -1,19 +1,27 @@
-import type { RouteObject } from 'react-router-dom'
+import type { RouteRecord } from 'vite-react-ssg'
 import { Layout } from '../components/Layout'
+import { dataSource } from '../data'
 import { HomePage } from '../pages/HomePage'
 import { BlogListPage } from '../pages/BlogListPage'
 import { BlogPostPage } from '../pages/BlogPostPage'
 import { AboutPage } from '../pages/AboutPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 
-// TODO: 接入 SSG 时改为 ViteReactSSG({ routes })，routes 结构保持不变。
-export const routes: RouteObject[] = [
+export const routes: RouteRecord[] = [
   {
     element: <Layout />,
     children: [
-      { index: true, element: <HomePage /> },
-      { path: 'blog', element: <BlogListPage /> },
-      { path: 'blog/:slug', element: <BlogPostPage /> },
+      { index: true, element: <HomePage />, loader: () => dataSource.getResume() },
+      { path: 'blog', element: <BlogListPage />, loader: () => dataSource.getPosts() },
+      {
+        path: 'blog/:slug',
+        element: <BlogPostPage />,
+        loader: ({ params }) => dataSource.getPostBySlug(params.slug ?? ''),
+        getStaticPaths: async () => {
+          const posts = await dataSource.getPosts()
+          return posts.map((post) => `blog/${post.slug}`)
+        },
+      },
       { path: 'about', element: <AboutPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
