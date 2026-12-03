@@ -109,11 +109,21 @@ dist/
 ├── blog/index.html                # /blog
 ├── blog/hello-world/index.html    # /blog/hello-world
 ├── about/index.html               # /about
+├── 404.html                       # 静态托管的路由兜底（index.html 的副本）
+├── sitemap.xml                    # 由 scripts/generate-static-files.mjs 生成
+├── robots.txt                     # 指向 sitemap.xml
 ├── static-loader-data/            # 各路由 loader 的序列化结果
 └── assets/
 ```
 
-`404` 通配路由不预渲染（静态托管通常配合自定义 404.html 处理）。
+`404` 通配路由不预渲染；`404.html` 用于 GitHub Pages / Netlify / Vercel 等在未命中路由时兜底，客户端加载后会按真实路径渲染 `NotFoundPage`。
+
+## SEO
+
+- **静态标题与描述** — 每个路由经 `<Head>` 注入唯一的 `<title>` 与 `meta[name=description]`。
+- **JSON-LD** — 文章页输出 Schema.org `Article` 结构化数据（`headline` / `datePublished` / `description` / `author` / `mainEntityOfPage`）。
+- **sitemap / robots** — 构建后由 `scripts/generate-static-files.mjs` 生成，包含首页、博客列表、关于页与全部已发布文章（草稿自动排除）。
+- **站点域名** — 通过 `VITE_SITE_URL` 配置，未配置时回退 `http://localhost:5173`。生成脚本会依次读取 shell 环境变量、`.env.local`、`.env.production`、`.env`。
 
 ## 路由
 
@@ -188,8 +198,8 @@ draft: false
 - [x] UnoCSS 接入
 - [x] 构建期内容管线（`virtual:content`）
 - [x] 接入 `vite-react-ssg`，预渲染所有路由
-- [ ] sitemap 与 robots
-- [ ] 文章页 JSON-LD 结构化数据
+- [x] sitemap 与 robots
+- [x] 文章页 JSON-LD 结构化数据
 - [ ] 实现 `apiSource`（`fetch(VITE_API_BASE_URL)`）
 - [ ] Markdown 内 UnoCSS 类名 safelist
 - [ ] 404 页预渲染策略

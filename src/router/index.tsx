@@ -16,7 +16,13 @@ export const routes: RouteRecord[] = [
       {
         path: 'blog/:slug',
         element: <BlogPostPage />,
-        loader: ({ params }) => dataSource.getPostBySlug(params.slug ?? ''),
+        loader: async ({ params }) => {
+          const [post, resume] = await Promise.all([
+            dataSource.getPostBySlug(params.slug ?? ''),
+            dataSource.getResume(),
+          ])
+          return { post, authorName: resume.name }
+        },
         getStaticPaths: async () => {
           const posts = await dataSource.getPosts()
           return posts.map((post) => `blog/${post.slug}`)

@@ -2,8 +2,15 @@ import { Link, useLoaderData } from 'react-router-dom'
 import type { Post } from '../data/types'
 import { SeoHead } from '../components/SeoHead'
 
+const SITE_URL = (import.meta.env.VITE_SITE_URL || 'http://localhost:5173').replace(/\/+$/, '')
+
+interface PostLoaderData {
+  post: Post | null
+  authorName: string
+}
+
 export function BlogPostPage() {
-  const post = useLoaderData() as Post | null
+  const { post, authorName } = useLoaderData() as PostLoaderData
 
   if (!post) {
     return (
@@ -19,7 +26,26 @@ export function BlogPostPage() {
 
   return (
     <article>
-      <SeoHead title={`${post.title} · dx-folio`} description={post.description} />
+      <SeoHead
+        title={`${post.title} · dx-folio`}
+        description={post.description}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'Article',
+          headline: post.title,
+          description: post.description,
+          datePublished: post.date,
+          keywords: post.tags.join(', '),
+          mainEntityOfPage: {
+            '@type': 'WebPage',
+            '@id': `${SITE_URL}/blog/${post.slug}`,
+          },
+          author: {
+            '@type': 'Person',
+            name: authorName,
+          },
+        }}
+      />
 
       <header className="mb-6">
         <h1 className="text-2xl font-bold text-neutral-900 mb-2">{post.title}</h1>
