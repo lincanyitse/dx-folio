@@ -1,6 +1,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import matter from 'gray-matter'
+import { generateOgImages } from './og.mjs'
 
 const ROOT = process.cwd()
 const DIST = join(ROOT, 'dist')
@@ -188,6 +189,17 @@ async function main() {
   await writeFile(join(DIST, '404.html'), await build404(join(DIST, 'index.html')), 'utf-8')
 
   console.log(`[static-files] sitemap.xml, robots.txt, feed.xml, 404.html generated (site: ${siteUrl}, posts: ${posts.length})`)
+
+  try {
+    await generateOgImages({
+      posts,
+      siteName: 'dx-folio',
+      siteUrl,
+      outDir: DIST,
+    })
+  } catch (error) {
+    console.warn('[og] 生成过程异常，跳过：', error instanceof Error ? error.message : String(error))
+  }
 }
 
 main().catch((error) => {

@@ -29,6 +29,7 @@ export function BlogPostPage() {
       <SeoHead
         title={`${post.title} · dx-folio`}
         description={post.description}
+        ogImage={`/og/${post.slug}.png`}
         jsonLd={{
           '@context': 'https://schema.org',
           '@type': 'Article',

@@ -3,7 +3,7 @@ import { SeoHead } from '../components/SeoHead'
 export function AboutPage() {
   return (
     <div>
-      <SeoHead title="关于 · dx-folio" description="关于这个站点和它的作者。" />
+      <SeoHead title="关于 · dx-folio" description="关于这个站点和它的作者。" ogImage="/og/default.png" />
       <h1 className="text-2xl font-bold text-neutral-900 mb-4">关于</h1>
       <div className="space-y-4 text-neutral-700 leading-relaxed">
         <p>

@@ -7,7 +7,7 @@ export function BlogListPage() {
 
   return (
     <div>
-      <SeoHead title="博客 · dx-folio" description="技术随笔与工程实践记录。" />
+      <SeoHead title="博客 · dx-folio" description="技术随笔与工程实践记录。" ogImage="/og/default.png" />
       <h1 className="text-2xl font-bold text-neutral-900 mb-6">博客</h1>
 
       {posts.length === 0 && <p className="text-neutral-500">还没有文章。</p>}

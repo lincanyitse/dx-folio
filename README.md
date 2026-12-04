@@ -119,6 +119,7 @@ dist/
 ├── sitemap.xml                    # 由 scripts/generate-static-files.mjs 生成
 ├── robots.txt                     # 指向 sitemap.xml
 ├── feed.xml                       # RSS 2.0 订阅源
+├── og/                            # OpenGraph 分享图（每篇文章一张 + default.png）
 ├── static-loader-data/            # 各路由 loader 的序列化结果
 └── assets/
 ```
@@ -131,7 +132,8 @@ dist/
 - **JSON-LD** — 文章页输出 Schema.org `Article` 结构化数据（`headline` / `datePublished` / `description` / `author` / `mainEntityOfPage`）。
 - **sitemap / robots** — 构建后由 `scripts/generate-static-files.mjs` 生成，包含首页、博客列表、关于页与全部已发布文章（草稿自动排除）。
 - **RSS 2.0** — 同一脚本生成 `dist/feed.xml`，每页 `<head>` 注入 `<link rel="alternate" type="application/rss+xml">`。条目使用 frontmatter 的 `description` 作摘要，不内嵌全文。
-- **代码高亮** — 构建期用 Shiki（`vitesse-dark`）着色，输出内联样式，客户端零负担。支持 `ts/js/tsx/jsx/vue/css/html/json/bash/shell/markdown/yaml/diff/text`，未知语言回退纯文本。
+- **代码高亮** — 构建期用 Shiki（`vitesse-dark`）着色，输出内联样式，客户端零负担。支持 `ts/js/tsx/jsx/vue/css/html/json/bash/shell/markdown/yaml/diff/text` 以及 `java/python/go/rust/sql/toml`，未知语言回退纯文本。
+- **OpenGraph 分享图** — 构建期用 satori + resvg 为每篇文章生成 1200×630 的 PNG（深色极简风格），输出 `dist/og/{slug}.png` 与 `default.png`；页面输出 `og:image` 与 `twitter:card`。单张生成失败只记 warn，不阻断构建。
 - **站点域名** — 通过 `VITE_SITE_URL` 配置，未配置时回退 `http://localhost:5173`。生成脚本会依次读取 shell 环境变量、`.env.local`、`.env.production`、`.env`。
 
 ## 路由

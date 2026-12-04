@@ -10,6 +10,7 @@ export function HomePage() {
       <SeoHead
         title={`${resume.name} · ${resume.title}`}
         description={resume.summary}
+        ogImage="/og/default.png"
       />
 
       <section className="mb-10">
