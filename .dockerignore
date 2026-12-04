@@ -1,0 +1,20 @@
+node_modules
+dist
+dist-ssr
+.git
+.gitignore
+.vscode
+.idea
+*.log
+*.local
+
+# 个人内容：默认不进镜像上下文，Dockerfile 会回退到 content.example/
+# 需要发布真实内容时，注释掉下面这行再构建
+content/
+
+# 构建与本地文件
+Dockerfile
+.dockerignore
+docker-compose.yml
+README.md
+LICENSE

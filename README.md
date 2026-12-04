@@ -121,6 +121,11 @@ duxi-folio/
 │   ├── markdown.css               # Markdown 正文排版（含暗色适配）
 │   └── env.d.ts                   # ImportMetaEnv 与 virtual:content 类型
 ├── vite-plugin-content.ts    # 构建期解析 content/，暴露 virtual:content
+├── docker/
+│   └── nginx.conf            # 静态托管配置（目录解析、404、缓存、gzip）
+├── Dockerfile                # 多阶段构建：node 构建 → nginx 托管
+├── docker-compose.yml
+├── .dockerignore
 ├── uno.config.ts
 ├── vite.config.ts
 ├── tsconfig.json
@@ -288,6 +293,50 @@ draft: false
 ### 缓存策略
 
 `/assets/*` 设置一年 immutable（文件名带哈希），`/og/*` 设置一天。HTML 不设长缓存，保证内容更新后能及时生效。
+
+## Docker 部署
+
+仓库提供多阶段构建的 `Dockerfile`：Node 构建静态产物 → nginx 托管，最终镜像约 94 MB。
+
+```bash
+# 构建（VITE_SITE_URL 必须在构建期注入，它会写进 sitemap / feed / og:image）
+docker build -t duxi-folio:local \
+  --build-arg VITE_SITE_URL=https://your-domain.com .
+
+# 运行
+docker run -d --name duxi-folio -p 8080:80 --restart unless-stopped duxi-folio:local
+```
+
+或用 compose：
+
+```bash
+VITE_SITE_URL=https://your-domain.com docker compose up -d
+```
+
+访问 <http://localhost:8080>。
+
+### 关于内容
+
+`.dockerignore` 默认排除 `content/`，构建时回退到 `content.example/`（脱敏示例）。要打包真实内容，注释掉 `.dockerignore` 里的 `content/` 再构建；构建日志会打印 `using provided content/` 或 `falling back to content.example/`，可据此确认。
+
+### 关于镜像源
+
+Dockerfile 的基础镜像可通过构建参数覆盖，便于在受限网络下改用加速地址：
+
+```bash
+docker build \
+  --build-arg NODE_IMAGE=docker.1ms.run/library/node:22-alpine \
+  --build-arg NGINX_IMAGE=nginx:alpine \
+  --build-arg VITE_SITE_URL=https://your-domain.com \
+  -t duxi-folio:local .
+```
+
+### nginx 行为
+
+- `/blog/hello-world`（无尾斜杠）直接返回 200，不做 301 跳转（`try_files` 内部重写到 `index.html`）。
+- 未命中路由返回 `404.html`，不做全站 SPA fallback。
+- `/assets/*` 一年 immutable，`/og/*` 一天，HTML 与 sitemap/feed 不缓存。
+- 已开启 gzip 与基础安全响应头。
 
 ## 上线检查清单
 

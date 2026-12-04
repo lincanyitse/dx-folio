@@ -1,0 +1,13 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        # 线上必须改成真实域名，否则 sitemap / og:image 会指向 localhost
+        VITE_SITE_URL: ${VITE_SITE_URL:-http://localhost:8080}
+        VITE_DATA_SOURCE: ${VITE_DATA_SOURCE:-local}
+    image: duxi-folio:local
+    container_name: duxi-folio
+    ports:
+      - "8080:80"
+    restart: unless-stopped
