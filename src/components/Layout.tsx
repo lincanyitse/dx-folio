@@ -17,7 +17,7 @@ export function Layout() {
             to="/"
             className="font-bold tracking-tight text-lg no-underline text-neutral-900 dark:text-neutral-100"
           >
-            dx-folio
+            独阋 Folio
           </Link>
           <div className="flex items-center gap-5">
             <nav className="flex gap-5 text-sm">
@@ -40,8 +40,8 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-neutral-200 dark:border-neutral-800 text-center text-sm text-neutral-500 dark:text-neutral-500 py-6">
-        © {new Date().getFullYear()} dx-folio
+      <footer className="border-t border-neutral-200 dark:border-neutral-800 text-center text-sm text-neutral-500 dark:text-neutral-400 py-6">
+        © {new Date().getFullYear()} 独阋 Folio
       </footer>
     </div>
   )

@@ -180,7 +180,7 @@ function buildFeed(siteUrl, posts) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
-    <title>dx-folio</title>
+    <title>独阋 Folio</title>
     <link>${escapeXml(siteUrl)}/</link>
     <description>个人简历与技术博客</description>
     <language>zh-CN</language>
@@ -213,7 +213,7 @@ async function build404(htmlEntry) {
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>404 · dx-folio</title>
+    <title>404 · 独阋 Folio</title>
     <script>
       ;(function () {
         try {
@@ -253,7 +253,7 @@ async function main() {
   try {
     await generateOgImages({
       posts,
-      siteName: 'dx-folio',
+      siteName: '独阋 Folio',
       siteUrl,
       outDir: DIST,
     })

@@ -8,7 +8,7 @@ export function TagsPage() {
   return (
     <div>
       <SeoHead
-        title="标签 · dx-folio"
+        title="标签 · 独阋 Folio"
         description="按标签浏览全部文章。"
         ogImage="/og/default.png"
       />

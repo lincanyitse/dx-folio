@@ -8,7 +8,7 @@ description: 第一篇文章，聊聊这个站点为什么要重写，以及接�
 draft: false
 ---
 
-这里是 dx-folio 的第一篇文章。
+这里是 独阋 Folio 的第一篇文章。
 
 ## 为什么要重写
 

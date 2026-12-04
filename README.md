@@ -1,6 +1,6 @@
-# dx-folio
+# 独阋 Folio (duxi-folio)
 
-> 个人简历 + 技术博客站点，SEO 友好，内容与页面完全解耦。
+> 个人简历 + 技术博客站点，构建期静态生成（SSG），内容与页面完全解耦。
 
 [![Vite](https://img.shields.io/badge/Vite-8.x-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=black)](https://react.dev)
@@ -9,19 +9,28 @@
 [![Node](https://img.shields.io/badge/node-%3E%3D22.12-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 
-dx-folio 是一个用 Markdown 与 JSON 驱动内容的个人站点骨架。页面组件只依赖统一的 `ContentSource` 接口，因此可以在「本地文件」与「远程 API」两种数据源之间切换，而不改动任何页面代码。
+独阋 Folio 是一个用 Markdown 与 JSON 驱动内容的个人站点。页面组件只依赖统一的 `ContentSource` 接口，因此可以在「本地文件」与「远程 API」两种数据源之间切换，而不改动任何页面代码。
 
-当前处于 **骨架阶段**：路由、数据层、SEO 基础与静态化（SSG）已就位，每个路由在构建期预渲染为静态 HTML。
+构建时先把 `content/` 解析成虚拟模块，再由 `vite-react-ssg` 预渲染每个路由，产出可直接部署的静态 HTML：禁用 JavaScript 也能读到正文，社交平台与搜索引擎能拿到完整的标题、描述与结构化数据。
 
----
+```text
+content/*.md  ──►  Vite 插件（构建期解析）  ──►  virtual:content
+                                                      │
+                                              dataSource（local / api）
+                                                      │
+                                          React 路由 loader ──► 预渲染 HTML
+```
 
 ## 特性
 
 - **内容与渲染分离** — 简历存 JSON、文章存 Markdown，改内容不需要碰组件代码。
 - **统一数据源接口** — `ContentSource` 抽象出 `getResume` / `getPosts` / `getPostBySlug`，通过环境变量切换实现。
-- **草稿过滤** — frontmatter 中 `draft: true` 的文章不会出现在列表，直链也不可访问。
-- **构建期解析** — Markdown 在构建时由 Vite 插件解析为虚拟模块，解析器不进客户端 bundle。
-- **静态化 SEO** — 每个路由预渲染为静态 HTML，`<title>` 与 description 直接写入产物，禁用 JS 仍可阅读。
+- **构建期解析** — Markdown 由 Vite 插件在构建时解析为虚拟模块，`gray-matter` / `markdown-it` / `shiki` 全部留在 Node 侧，不进入客户端 bundle。
+- **静态化 SEO** — 每个路由预渲染为静态 HTML；`<title>`、description、JSON-LD、OpenGraph 图片全部写进产物。
+- **草稿过滤** — frontmatter 中 `draft: true` 的文章不出现在列表，直链也不可访问。
+- **代码高亮** — 构建期用 Shiki 着色，输出内联样式；双主题（亮/暗）跟随页面主题切换。
+- **暗黑模式** — 跟随系统偏好，支持手动切换并记住选择，首屏无闪白。
+- **文章体验** — 自动生成目录（TOC）、上一篇/下一篇导航、标签页。
 - **样式零框架** — UnoCSS 原子类 + 少量 Markdown 排版样式，不引入 UI 库。
 - **TypeScript 严格模式** — `strict` + `noUnusedLocals` + `verbatimModuleSyntax`，`tsc --noEmit` 全量校验。
 
@@ -32,18 +41,20 @@ dx-folio 是一个用 Markdown 与 JSON 驱动内容的个人站点骨架。页�
 | 构建 | [Vite](https://vite.dev) 8 |
 | 框架 | React 18.3 + TypeScript 7 |
 | 路由 | [react-router-dom](https://reactrouter.com) v6（导出 `routes` 数组，供 SSG 复用） |
-| 内容解析 | [gray-matter](https://github.com/jonschlinkert/gray-matter) + [markdown-it](https://github.com/markdown-it/markdown-it)（构建期，Node 侧） |
+| 静态化 | [vite-react-ssg](https://github.com/Daydreamer-riri/vite-react-ssg)：构建期预渲染 + 客户端 hydration |
+| 内容解析 | [gray-matter](https://github.com/jonschlinkert/gray-matter) + [markdown-it](https://github.com/markdown-it/markdown-it) + [markdown-it-anchor](https://github.com/valeriangalliat/markdown-it-anchor)（构建期，Node 侧） |
 | 内容读取 | 自定义 Vite 插件 → 虚拟模块 `virtual:content` |
+| 代码高亮 | [Shiki](https://shiki.style)（`vitesse-light` / `vitesse-dark` 双主题） |
+| 社交图 | [satori](https://github.com/vercel/satori) + [@resvg/resvg-js](https://github.com/thx/resvg-js)（构建期生成 PNG） |
 | 样式 | [UnoCSS](https://unocss.dev)（`presetWind3` + `presetAttributify` + `transformerDirectives`） |
-| 静态化 | [vite-react-ssg](https://github.com/Daydreamer-riri/vite-react-ssg)（构建期预渲染 + 客户端 hydration） |
 
 ## 快速开始
 
 要求 Node.js `>= 22.12`。
 
 ```bash
-git clone <repo-url> dx-folio
-cd dx-folio
+git clone <repo-url> duxi-folio
+cd duxi-folio
 npm install
 cp -r content.example content   # 仓库只含脱敏示例，这一步必须有
 npm run dev
@@ -53,29 +64,29 @@ npm run dev
 
 > `content/` 被 `.gitignore` 忽略，用于存放你自己的简历与文章。仓库里的 `content.example/` 是脱敏种子，可放心参考结构。
 
-生产构建：
+生产构建与预览：
 
 ```bash
-npm run build     # tsc --noEmit && vite-react-ssg build（预渲染所有路由）
+npm run build     # 类型检查 + SSG 构建 + 生成 sitemap/robots/feed/404/OG 图
 npm run preview   # serve dist
 ```
 
-> `preview` 使用 `serve dist`（**不加 `-s`**）。SSG 产出的 `dist/blog/index.html` 等目录结构需要按文件系统解析；`serve -s dist` 会把所有路径回退到首页，导致深链显示错误内容。访问 `/blog/hello-world` 无需尾斜杠。
+> `preview` 使用 `serve dist`（**不加 `-s`**）。SSG 产物是目录结构（`dist/blog/<slug>/index.html`），需要按文件系统解析；`serve -s dist` 会把所有路径回退到首页，导致深链显示错误内容。访问 `/blog/hello-world` 无需尾斜杠。
 
 ## npm scripts
 
 | 命令 | 说明 |
 | --- | --- |
-| `npm run dev` | 启动开发服务器 |
-| `npm run build` | 类型检查 + 生产构建 |
-| `npm run preview` | 预览构建产物 |
+| `npm run dev` | 启动开发服务器（CSR，带 HMR） |
+| `npm run build` | 类型检查 → SSG 构建 → 生成静态附属文件 |
+| `npm run preview` | 用 `serve dist` 预览构建产物 |
 | `npm run type-check` | `tsc --noEmit` 类型检查 |
 | `npm run lint` | oxlint 静态检查 |
 
 ## 目录结构
 
 ```text
-dx-folio/
+duxi-folio/
 ├── content/                  # 你的真实内容（.gitignore 忽略，不入仓库）
 │   ├── resume.json
 │   └── posts/
@@ -84,24 +95,37 @@ dx-folio/
 │   └── posts/
 │       ├── hello-world.md
 │       └── draft-example.md  # draft: true，用于验证过滤
+├── shared/
+│   └── tag-slugs.json        # 标签 → URL slug 映射（前端与构建脚本共用）
+├── scripts/
+│   ├── generate-static-files.mjs  # sitemap / robots / feed / 404
+│   └── og.mjs                     # OpenGraph 图片生成
 ├── src/
 │   ├── components/
-│   │   ├── Layout.tsx        # Header / Outlet / Footer
-│   │   └── SeoHead.tsx       # 通过 <Head> 写入 title / meta description
-│   ├── data/                 # 数据访问层
-│   │   ├── types.ts          # Resume / Post / PostSummary / ContentSource
-│   │   ├── localSource.ts    # 读取 virtual:content
-│   │   ├── apiSource.ts      # 远程 API 实现（占位）
-│   │   └── index.ts          # 按环境变量选择并导出 dataSource
-│   ├── pages/                # 5 个页面组件（数据经 useLoaderData 获取）
-│   ├── router/index.tsx      # routes 数组 + 各路由 loader / getStaticPaths
-│   ├── main.tsx              # 入口：ViteReactSSG({ routes })
-│   ├── markdown.css          # Markdown 正文排版
-│   └── env.d.ts              # ImportMetaEnv 与 virtual:content 类型
+│   │   ├── ErrorPage.tsx          # 根路由 errorElement
+│   │   ├── Layout.tsx             # Header / Outlet / Footer / 主题切换
+│   │   ├── PostList.tsx           # 文章列表
+│   │   ├── SeoHead.tsx            # title / description / JSON-LD / OG
+│   │   ├── TableOfContents.tsx    # 文章目录
+│   │   └── ThemeToggle.tsx
+│   ├── data/
+│   │   ├── types.ts               # Resume / Post / PostSummary / ContentSource
+│   │   ├── localSource.ts         # 读取 virtual:content
+│   │   ├── apiSource.ts           # 远程 API 实现
+│   │   ├── tagSlug.ts             # 标签 slug 规则
+│   │   └── index.ts               # 按环境变量选择并导出 dataSource
+│   ├── lib/extractToc.ts          # 从 HTML 提取 h2/h3
+│   ├── pages/                     # 7 个页面组件（数据经 useLoaderData）
+│   ├── router/index.tsx           # routes + loader / getStaticPaths
+│   ├── main.tsx                   # 入口：ViteReactSSG({ routes })
+│   ├── markdown.css               # Markdown 正文排版（含暗色适配）
+│   └── env.d.ts                   # ImportMetaEnv 与 virtual:content 类型
 ├── vite-plugin-content.ts    # 构建期解析 content/，暴露 virtual:content
 ├── uno.config.ts
 ├── vite.config.ts
 ├── tsconfig.json
+├── vercel.json
+├── netlify.toml
 └── package.json
 ```
 
@@ -113,14 +137,14 @@ dx-folio/
 dist/
 ├── index.html                     # /
 ├── blog/index.html                # /blog
-├── blog/hello-world/index.html    # /blog/hello-world
+├── blog/<slug>/index.html         # /blog/:slug
 ├── about/index.html               # /about
 ├── tags/index.html                # /tags
 ├── tags/<slug>/index.html         # /tags/:slug（中文标签映射为 ASCII slug）
 ├── 404.html                       # 极简兜底页（无预渲染内容，客户端渲染 NotFoundPage）
-├── sitemap.xml                    # 由 scripts/generate-static-files.mjs 生成
+├── sitemap.xml                    # 含首页、博客、文章、标签页
 ├── robots.txt                     # 指向 sitemap.xml
-├── feed.xml                       # RSS 2.0 订阅源
+├── feed.xml                       # RSS 2.0，含 content:encoded 全文
 ├── og/                            # OpenGraph 分享图（每篇文章一张 + default.png）
 ├── static-loader-data/            # 各路由 loader 的序列化结果
 └── assets/
@@ -128,23 +152,13 @@ dist/
 
 `404` 通配路由不预渲染；`404.html` 只含 HTML 骨架与资源引用（约 0.5 KB），不含任何预渲染内容，因此不会闪现首页。客户端加载后按真实路径渲染 `NotFoundPage`。
 
-## SEO
-
-- **静态标题与描述** — 每个路由经 `<Head>` 注入唯一的 `<title>` 与 `meta[name=description]`。
-- **JSON-LD** — 文章页输出 Schema.org `Article` 结构化数据（`headline` / `datePublished` / `description` / `author` / `mainEntityOfPage`）。
-- **sitemap / robots** — 构建后由 `scripts/generate-static-files.mjs` 生成，包含首页、博客列表、关于页与全部已发布文章（草稿自动排除）。
-- **RSS 2.0** — 同一脚本生成 `dist/feed.xml`，每页 `<head>` 注入 `<link rel="alternate" type="application/rss+xml">`。条目使用 frontmatter 的 `description` 作摘要，不内嵌全文。
-- **代码高亮** — 构建期用 Shiki（`vitesse-dark`）着色，输出内联样式，客户端零负担。支持 `ts/js/tsx/jsx/vue/css/html/json/bash/shell/markdown/yaml/diff/text` 以及 `java/python/go/rust/sql/toml`，未知语言回退纯文本。
-- **OpenGraph 分享图** — 构建期用 satori + resvg 为每篇文章生成 1200×630 的 PNG（深色极简风格），输出 `dist/og/{slug}.png` 与 `default.png`；页面输出 `og:image` 与 `twitter:card`。单张生成失败只记 warn，不阻断构建。
-- **站点域名** — 通过 `VITE_SITE_URL` 配置，未配置时回退 `http://localhost:5173`。生成脚本会依次读取 shell 环境变量、`.env.local`、`.env.production`、`.env`。
-
 ## 路由
 
 | 路径 | 页面 | 说明 |
 | --- | --- | --- |
 | `/` | `HomePage` | 渲染简历：简介、技能、经历、项目、联系方式 |
 | `/blog` | `BlogListPage` | 文章列表，仅显示非草稿，按日期倒序 |
-| `/blog/:slug` | `BlogPostPage` | 文章详情，Markdown 渲染为 HTML |
+| `/blog/:slug` | `BlogPostPage` | 文章详情：TOC、正文、上一篇/下一篇 |
 | `/tags` | `TagsPage` | 标签云，显示每个标签的文章数 |
 | `/tags/:slug` | `TagPostsPage` | 该标签下的文章列表 |
 | `/about` | `AboutPage` | 静态文案 |
@@ -155,18 +169,25 @@ dist/
 `vite-plugin-content.ts` 在构建期（`buildStart`）读取 `content/`：
 
 1. `content/resume.json` → 直接解析为对象；
-2. `content/posts/*.md` → `gray-matter` 解析 frontmatter、`markdown-it` 渲染 HTML；
+2. `content/posts/*.md` → `gray-matter` 解析 frontmatter、`markdown-it` 渲染 HTML、`markdown-it-anchor` 给 h2/h3 加锚点、Shiki 着色代码块；
 3. 过滤 `draft: true`，按 `date` 倒序；
 4. 通过虚拟模块 `virtual:content` 导出 `{ resume, posts }`。
 
-因此 `gray-matter` / `markdown-it` 只运行在 Node 侧，**不进入客户端 bundle**，也不需要 Buffer 垫片。开发模式下修改 `content/` 会触发整页刷新。
+因此解析器只运行在 Node 侧，**不进入客户端 bundle**。开发模式下修改 `content/` 会触发整页刷新。
+
+**体积对比**（把解析从客户端搬到构建期）：
+
+| 指标 | 重构前 | 重构后 |
+| --- | --- | --- |
+| 客户端 JS | 551.6 KB | 214.8 KB |
+| gzip | 169.8 KB | 70.7 KB |
+| 打包模块数 | 103 | 32 |
 
 ## 数据源切换
 
 数据访问统一经过 `src/data/index.ts` 导出的 `dataSource`：
 
 ```ts
-// src/data/index.ts
 export const dataSource: ContentSource =
   import.meta.env.VITE_DATA_SOURCE === 'api' ? apiSource : localSource
 ```
@@ -178,7 +199,7 @@ export const dataSource: ContentSource =
 
 > 数据源通过 `import.meta.env` 在构建期注入，**切换后必须重新构建**（或重启 dev server）才会生效。
 
-### 切换 API 数据源
+### 使用 API 数据源
 
 ```bash
 VITE_DATA_SOURCE=api
@@ -193,17 +214,11 @@ VITE_API_BASE_URL=https://your-api.example.com
 | GET | `/posts` | `PostSummary[]` |
 | GET | `/posts/:slug` | `Post`，不存在时返回 404 |
 
-注意两点：
+注意三点：
 
 1. **构建期始终使用本地内容**。SSG 预渲染在 Node 中执行、没有 `window`，`dataSource` 会强制走 `localSource`，保证 `npm run build` 不依赖外部 API。
-2. **客户端 hydration 后会切换到 API**。`vite-react-ssg` 默认会把路由 loader 替换成「读取构建期快照」的版本，因此 `src/main.tsx` 在 API 模式下会把 loader 换回真实数据源并触发一次 `revalidate()`。接口不可用时由 `ErrorPage`（根路由 `errorElement`）接管，不会白屏。
-
-配置方式：复制 `.env.example` 为 `.env.local`，按需修改：
-
-```bash
-VITE_DATA_SOURCE=local
-VITE_API_BASE_URL=https://api.example.com
-```
+2. **客户端 hydration 后会切换到 API**。`vite-react-ssg` 默认把路由 loader 替换成「读取构建期快照」的版本，所以 `src/main.tsx` 在 API 模式下会把 loader 换回真实数据源并触发一次 `revalidate()`。
+3. **接口失败不会白屏**。根路由的 `errorElement`（`ErrorPage`）会接管，展示错误详情与返回首页的入口。
 
 ## 写内容
 
@@ -225,37 +240,20 @@ draft: false
 
 页面组件不允许直接 `import` 内容文件，所有读取都走 `dataSource`。
 
-> **Markdown 与 UnoCSS**：`markdown-it` 输出的 HTML 不带 class，正文样式主要由 `src/markdown.css` 提供。若在 Markdown 里写 HTML 并带 UnoCSS 类（如 `<div class="bg-red-500">`），`uno.config.ts` 的 `content.filesystem: ['content/**/*.md']` 会提取并生成对应样式。注意 `markdown-it` 配置了 `html: false`，正文中的原始 HTML 标签会被转义而非渲染。
+**新增中文标签** — 标签会映射为 ASCII slug 作为 URL（中文目录在部分静态服务器上解析异常）。在 `shared/tag-slugs.json` 里补一条映射即可；未登记的中文标签会退化为稳定 hash。
 
-## 路线图
+> **Markdown 与 UnoCSS**：正文样式主要由 `src/markdown.css` 提供。若在 Markdown 里写 HTML 并带 UnoCSS 类（如 `<div class="bg-red-500">`），`uno.config.ts` 的 `content.filesystem: ['content/**/*.md']` 会提取并生成对应样式。注意 `markdown-it` 配置了 `html: false`，正文中的原始 HTML 标签会被转义而非渲染。
 
-- [x] ContentSource 接口 + localSource
-- [x] 路由与五个页面
-- [x] SeoHead（title / meta description）
-- [x] UnoCSS 接入
-- [x] 构建期内容管线（`virtual:content`）
-- [x] 接入 `vite-react-ssg`，预渲染所有路由
-- [x] sitemap 与 robots
-- [x] 文章页 JSON-LD 结构化数据
-- [x] 实现 `apiSource`（`fetch(VITE_API_BASE_URL)`）+ 错误边界
-- [x] 代码高亮（Shiki，构建期）
-- [x] RSS 2.0 订阅源
-- [x] 极简 404 页
-- [ ] 全文 RSS（`content:encoded`）
-- [x] 标签页（`/tags` 与 `/tags/:slug`）
-- [ ] 文章分页
-- [ ] 标签页加入 sitemap
-- [x] Markdown 内 UnoCSS 类名提取（`content.filesystem`）
-- [ ] 404 页预渲染策略
+## SEO 与订阅
 
-## 已知限制
+- **标题与描述** — 每个路由经 `<Head>` 注入唯一的 `<title>` 与 `meta[name=description]`。
+- **JSON-LD** — 文章页输出 Schema.org `Article`（`headline` / `datePublished` / `description` / `author` / `mainEntityOfPage`）。
+- **sitemap / robots** — 包含首页、博客列表、全部文章、标签页、关于页；草稿自动排除。
+- **RSS 2.0** — `dist/feed.xml` 含 `content:encoded` 全文，每页 `<head>` 注入 `<link rel="alternate" type="application/rss+xml">`。
+- **OpenGraph** — 构建期为每篇文章生成 1200×630 PNG（深色极简风格），输出 `og:image` 与 `twitter:card`；单张失败只记 warn，不阻断构建。
+- **站点域名** — 通过 `VITE_SITE_URL` 配置，未配置时回退 `http://localhost:5173`。生成脚本依次读取 shell 环境变量、`.env.local`、`.env.production`、`.env`。
 
-- `dev` 走客户端渲染（CSR）；SSG 只作用于 `build`。这是为了保留简单的 HMR。
-- 部分托管平台需要额外配置才能对深层路径返回 `404.html`；未配置时可能回退到根 `index.html`。
-- `VITE_DATA_SOURCE=api` 时，静态 HTML 仍是构建期的本地内容；接口数据在 hydration 后接管，因此首屏可能与最终内容不同。
-- 动态路由依赖 `getStaticPaths`，新增文章后需重新构建才会生成对应静态页。
-
-## 部署指南
+## 部署
 
 仓库自带 `vercel.json` 与 `netlify.toml`，两个平台都可以直接导入仓库构建。
 
@@ -274,15 +272,18 @@ draft: false
 2. 在 *Site settings → Environment variables* 添加同样的变量。
 3. 绑定域名后同样需要更新 `VITE_SITE_URL` 并重新部署。
 
-### 关于深链与 404
+### 深链与 404
 
 两个平台都默认把 `/blog/<slug>` 解析到 `dist/blog/<slug>/index.html`，**不需要 SPA fallback**。若添加 `/* → /index.html` 的重写，所有未知路径都会被当成首页渲染，反而破坏 404 语义。
 
 未命中路由时平台会返回 `dist/404.html`（极简骨架，约 0.5 KB），客户端加载后渲染 404 页面。
 
-### 首次部署注意
+### 内容与部署
 
-仓库不含真实内容。若你在本地已填好 `content/`，直接部署即可；若从仓库全新构建，需要在构建前准备内容（可选：把内容放到私有位置并在 CI 中注入，或改用 `VITE_DATA_SOURCE=api` 从后端取数）。
+仓库不含真实内容（`content/` 被忽略）。部署时有两种做法：
+
+- 在构建环境中先准备 `content/`（例如私有子模块、CI 注入）；
+- 或改用 `VITE_DATA_SOURCE=api` 从后端取数。
 
 ### 缓存策略
 
@@ -293,10 +294,36 @@ draft: false
 - [ ] 设置真实域名：`.env.production` 或托管平台环境变量中写入 `VITE_SITE_URL=https://<真实域名>`
 - [ ] 确认 `VITE_DATA_SOURCE`（`local` / `api`）；若为 `api`，同时设置 `VITE_API_BASE_URL`
 - [ ] `npm run build` 后检查 `dist/sitemap.xml`、`dist/robots.txt`、`dist/feed.xml` 中的 URL 均为真实域名
-- [ ] 确认 `dist/404.html` 存在，且托管平台已配置 404 回退（Netlify / Vercel 自动，GitHub Pages 自动）
+- [ ] 确认 `dist/404.html` 存在，且托管平台已配置 404 回退
 - [ ] 在 [Rich Results Test](https://search.google.com/test/rich-results) 验证文章页 JSON-LD
 - [ ] 把 `sitemap.xml` 提交到 Google Search Console / Bing Webmaster
-- [ ] 本地用 `npm run preview` 过一遍所有路由（含 404）
+- [ ] 本地用 `npm run preview` 过一遍所有路由（含 404、标签页、暗色模式）
+
+## 路线图
+
+- [x] `ContentSource` 接口 + `localSource`
+- [x] 路由与页面组件
+- [x] 构建期内容管线（`virtual:content`）
+- [x] 接入 `vite-react-ssg`，预渲染所有路由
+- [x] sitemap / robots / JSON-LD
+- [x] `apiSource` 实现 + 错误边界
+- [x] Shiki 代码高亮（双主题）
+- [x] RSS 2.0（含全文）
+- [x] 极简 404 页
+- [x] 标签页
+- [x] OpenGraph 分享图自动生成
+- [x] 文章目录（TOC）与上一篇/下一篇
+- [x] 暗黑模式
+- [ ] 文章分页
+- [ ] TOC 滚动高亮（scrollspy）
+- [ ] 三态主题（跟随系统 / 亮 / 暗）
+
+## 已知限制
+
+- `dev` 走客户端渲染（CSR）；SSG 只作用于 `build`。这是为了保留简单的 HMR。
+- 部分托管平台需要额外配置才能对深层路径返回 `404.html`；未配置时可能回退到根 `index.html`。
+- `VITE_DATA_SOURCE=api` 时，静态 HTML 仍是构建期的本地内容；接口数据在 hydration 后接管，因此首屏可能与最终内容不同。
+- 动态路由依赖 `getStaticPaths`，新增文章或标签后需重新构建才会生成对应静态页。
 
 ## License
 

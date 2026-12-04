@@ -28,9 +28,9 @@
   ],
   "projects": [
     {
-      "name": "dx-folio",
+      "name": "duxi-folio",
       "description": "个人简历 + 博客站点，支持 local/api 双数据源与 SSG 静态化。",
-      "link": "https://github.com/example/dx-folio"
+      "link": "https://github.com/example/duxi-folio"
     }
   ],
   "contacts": {

@@ -14,7 +14,7 @@ export function TagPostsPage() {
   return (
     <div>
       <SeoHead
-        title={`标签：${tag} · dx-folio`}
+        title={`标签：${tag} · 独阋 Folio`}
         description={`标签「${tag}」下的全部文章。`}
         ogImage="/og/default.png"
       />

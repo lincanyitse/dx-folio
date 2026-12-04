@@ -178,7 +178,7 @@ export default function contentPlugin(): Plugin {
   }
 
   return {
-    name: 'dx-folio:content',
+    name: 'duxi-folio:content',
     configResolved(config) {
       root = config.root
     },

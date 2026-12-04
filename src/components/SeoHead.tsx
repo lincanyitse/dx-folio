@@ -22,7 +22,7 @@ export function SeoHead({ title, description, jsonLd, ogImage }: SeoHeadProps) {
     <Head>
       <title>{title}</title>
       {description && <meta name="description" content={description} />}
-      <link rel="alternate" type="application/rss+xml" title="dx-folio RSS" href="/feed.xml" />
+      <link rel="alternate" type="application/rss+xml" title="独阋 Folio RSS" href="/feed.xml" />
       <meta property="og:title" content={title} />
       {description && <meta property="og:description" content={description} />}
       <meta property="og:type" content="article" />

@@ -19,7 +19,7 @@ export function BlogPostPage() {
   if (!post) {
     return (
       <div>
-        <SeoHead title="文章不存在 · dx-folio" />
+        <SeoHead title="文章不存在 · 独阋 Folio" />
         <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 mb-3">文章不存在</h1>
         <Link to="/blog" className="text-blue-600 dark:text-blue-400 hover:underline">
           ← 返回博客列表
@@ -33,7 +33,7 @@ export function BlogPostPage() {
   return (
     <article>
       <SeoHead
-        title={`${post.title} · dx-folio`}
+        title={`${post.title} · 独阋 Folio`}
         description={post.description}
         ogImage={`/og/${post.slug}.png`}
         jsonLd={{

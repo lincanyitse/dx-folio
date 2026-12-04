@@ -13,4 +13,4 @@ export const dataSource: ContentSource = useApi ? apiSource : localSource
 
 const activeName = useApi ? 'api' : 'local'
 const reason = requested === 'api' && !isBrowser ? ' (ssg build, forced local)' : ''
-console.info(`[dx-folio] data source: ${activeName}${reason}`)
+console.info(`[duxi-folio] data source: ${activeName}${reason}`)
