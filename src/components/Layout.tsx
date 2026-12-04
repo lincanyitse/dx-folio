@@ -1,4 +1,5 @@
 import { Link, Outlet } from 'react-router-dom'
+import { ThemeToggle } from './ThemeToggle'
 
 const navItems = [
   { to: '/', label: '首页' },
@@ -9,23 +10,29 @@ const navItems = [
 
 export function Layout() {
   return (
-    <div className="min-h-screen flex flex-col bg-white text-neutral-800">
-      <header className="border-b border-neutral-200">
-        <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
-          <Link to="/" className="font-bold tracking-tight text-lg no-underline text-neutral-900">
+    <div className="min-h-screen flex flex-col bg-white text-neutral-800 dark:bg-[#0f0f10] dark:text-neutral-300">
+      <header className="border-b border-neutral-200 dark:border-neutral-800">
+        <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
+          <Link
+            to="/"
+            className="font-bold tracking-tight text-lg no-underline text-neutral-900 dark:text-neutral-100"
+          >
             dx-folio
           </Link>
-          <nav className="flex gap-5 text-sm">
-            {navItems.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="no-underline text-neutral-600 hover:text-neutral-900 transition-colors"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+          <div className="flex items-center gap-5">
+            <nav className="flex gap-5 text-sm">
+              {navItems.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="no-underline text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 transition-colors"
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
@@ -33,7 +40,7 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-neutral-200 text-center text-sm text-neutral-500 py-6">
+      <footer className="border-t border-neutral-200 dark:border-neutral-800 text-center text-sm text-neutral-500 dark:text-neutral-500 py-6">
         © {new Date().getFullYear()} dx-folio
       </footer>
     </div>

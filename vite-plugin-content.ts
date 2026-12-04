@@ -10,7 +10,8 @@ import type { Post, Resume } from './src/data/types'
 const VIRTUAL_ID = 'virtual:content'
 const RESOLVED_ID = '\0' + VIRTUAL_ID
 
-const SHIKI_THEME = 'vitesse-dark'
+const SHIKI_THEME_LIGHT = 'vitesse-light'
+const SHIKI_THEME_DARK = 'vitesse-dark'
 const SHIKI_LANGS = [
   'ts', 'js', 'tsx', 'jsx', 'vue', 'css', 'html', 'json', 'bash', 'shell', 'markdown', 'yaml', 'diff', 'text',
   'java', 'python', 'go', 'rust', 'sql', 'toml',
@@ -42,7 +43,11 @@ function createMd(): InstanceType<typeof MarkdownIt> {
       if (!code.trim()) return ''
 
       const language = lang && highlighter.getLoadedLanguages().includes(lang) ? lang : 'text'
-      return highlighter.codeToHtml(code, { lang: language, theme: SHIKI_THEME })
+      return highlighter.codeToHtml(code, {
+        lang: language,
+        // 双主题：亮色内联输出，暗色以 --shiki-dark* 变量输出，由 CSS 切换
+        themes: { light: SHIKI_THEME_LIGHT, dark: SHIKI_THEME_DARK },
+      })
     },
   })
 
@@ -97,7 +102,7 @@ function parsePost(file: string, raw: string): ParsedPost {
 async function ensureHighlighter(): Promise<void> {
   if (highlighter) return
   highlighter = await createHighlighter({
-    themes: [SHIKI_THEME],
+    themes: [SHIKI_THEME_LIGHT, SHIKI_THEME_DARK],
     langs: SHIKI_LANGS,
   })
 }
