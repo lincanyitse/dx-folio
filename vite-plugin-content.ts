@@ -12,6 +12,7 @@ const RESOLVED_ID = '\0' + VIRTUAL_ID
 const SHIKI_THEME = 'vitesse-dark'
 const SHIKI_LANGS = [
   'ts', 'js', 'tsx', 'jsx', 'vue', 'css', 'html', 'json', 'bash', 'shell', 'markdown', 'yaml', 'diff', 'text',
+  'java', 'python', 'go', 'rust', 'sql', 'toml',
 ]
 
 let highlighter: Highlighter | null = null
