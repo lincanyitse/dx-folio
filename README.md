@@ -115,6 +115,8 @@ dist/
 ├── blog/index.html                # /blog
 ├── blog/hello-world/index.html    # /blog/hello-world
 ├── about/index.html               # /about
+├── tags/index.html                # /tags
+├── tags/<slug>/index.html         # /tags/:slug（中文标签映射为 ASCII slug）
 ├── 404.html                       # 极简兜底页（无预渲染内容，客户端渲染 NotFoundPage）
 ├── sitemap.xml                    # 由 scripts/generate-static-files.mjs 生成
 ├── robots.txt                     # 指向 sitemap.xml
@@ -143,6 +145,8 @@ dist/
 | `/` | `HomePage` | 渲染简历：简介、技能、经历、项目、联系方式 |
 | `/blog` | `BlogListPage` | 文章列表，仅显示非草稿，按日期倒序 |
 | `/blog/:slug` | `BlogPostPage` | 文章详情，Markdown 渲染为 HTML |
+| `/tags` | `TagsPage` | 标签云，显示每个标签的文章数 |
+| `/tags/:slug` | `TagPostsPage` | 该标签下的文章列表 |
 | `/about` | `AboutPage` | 静态文案 |
 | `*` | `NotFoundPage` | 404 |
 
@@ -238,7 +242,9 @@ draft: false
 - [x] RSS 2.0 订阅源
 - [x] 极简 404 页
 - [ ] 全文 RSS（`content:encoded`）
-- [ ] 文章分页 / 标签页
+- [x] 标签页（`/tags` 与 `/tags/:slug`）
+- [ ] 文章分页
+- [ ] 标签页加入 sitemap
 - [x] Markdown 内 UnoCSS 类名提取（`content.filesystem`）
 - [ ] 404 页预渲染策略
 

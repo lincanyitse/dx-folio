@@ -23,11 +23,19 @@ export const createRoot = ViteReactSSG(
     if (!isClient || !USE_API || !router) return
 
     const loaders = createLoaders(apiSource)
+    const loaderByPath: Record<string, unknown> = {
+      blog: loaders.posts,
+      'blog/:slug': loaders.post,
+      tags: loaders.tags,
+      'tags/:tag': loaders.tagPosts,
+    }
+
     const patch = (records: RouteLike[]) => {
       for (const record of records) {
         if (record.index) record.loader = loaders.home
-        else if (record.path === 'blog') record.loader = loaders.posts
-        else if (record.path === 'blog/:slug') record.loader = loaders.post
+        else if (record.path && loaderByPath[record.path]) {
+          record.loader = loaderByPath[record.path]
+        }
         if (Array.isArray(record.children)) patch(record.children)
       }
     }

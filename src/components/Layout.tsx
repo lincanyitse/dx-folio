@@ -3,6 +3,7 @@ import { Link, Outlet } from 'react-router-dom'
 const navItems = [
   { to: '/', label: '首页' },
   { to: '/blog', label: '博客' },
+  { to: '/tags', label: '标签' },
   { to: '/about', label: '关于' },
 ]
 

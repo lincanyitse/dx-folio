@@ -40,3 +40,10 @@ export interface ContentSource {
   getPosts(): Promise<PostSummary[]>
   getPostBySlug(slug: string): Promise<Post | null>
 }
+
+/** 标签聚合结果，用于标签云。 */
+export interface TagCount {
+  tag: string
+  slug: string
+  count: number
+}
