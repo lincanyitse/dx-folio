@@ -123,6 +123,9 @@ duxi-folio/
 ├── vite-plugin-content.ts    # 构建期解析 content/，暴露 virtual:content
 ├── docker/
 │   └── nginx.conf            # 静态托管配置（目录解析、404、缓存、gzip）
+├── .github/workflows/
+│   ├── ci.yml                # 类型检查、构建、产物校验、GHCR 推送
+│   └── release.yml           # 打 tag 时创建 Release 并附带 tar 产物
 ├── Dockerfile                # 多阶段构建：node 构建 → nginx 托管
 ├── docker-compose.yml
 ├── .dockerignore
@@ -337,6 +340,41 @@ docker build \
 - 未命中路由返回 `404.html`，不做全站 SPA fallback。
 - `/assets/*` 一年 immutable，`/og/*` 一天，HTML 与 sitemap/feed 不缓存。
 - 已开启 gzip 与基础安全响应头。
+
+## GitHub Actions
+
+仓库带两条工作流：
+
+### `ci.yml` — 每次 push / PR
+
+1. `npm ci` → `npm run type-check` → `npm run build`
+2. 校验关键产物（`index.html`、`blog/`、`about/`、`tags/`、`404.html`、`sitemap.xml`、`robots.txt`、`feed.xml`）
+3. 扫描个人敏感信息（`content/` 被忽略，仓库中任何位置出现手机号/邮箱都会让 CI 失败）
+4. 上传 `dist` 为 artifact（保留 14 天）
+5. 在 push 到 main 时构建 Docker 镜像并推送到 `ghcr.io/<owner>/<repo>`，同时导出 `duxi-folio-image.tar.gz`
+
+PR 触发时只跑校验，不推送镜像。
+
+### `release.yml` — 打 tag 或手动触发
+
+push `v*` 标签（或手动指定 tag）时：
+
+1. 构建静态站点 → `duxi-folio-dist.tar.gz`
+2. 构建并推送镜像（tag 与语义化版本）
+3. 创建 GitHub Release，附带上述两个 tar 包
+
+### 使用 Release 产物
+
+```bash
+# 静态站点
+tar -xzf duxi-folio-dist.tar.gz -C public_html
+
+# Docker 镜像
+docker load -i duxi-folio-image.tar.gz
+docker run -d -p 8080:80 ghcr.io/<owner>/<repo>:<tag>
+```
+
+> **CI 构建的是示例内容**。仓库不含 `content/`，工作流会回退到 `content.example/`。要发布真实内容，请本地构建镜像（见上一节），或把内容接入 CI（私有子模块 / Secrets 注入）。
 
 ## 上线检查清单
 

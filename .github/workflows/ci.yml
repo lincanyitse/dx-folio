@@ -1,0 +1,138 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# 同一分支只保留最新一次运行，避免排队堆积
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # 仓库里 content/ 被 git 忽略，CI 只能拿到 content.example/
+  # 这里显式声明，构建时由 Dockerfile/构建脚本回退到示例内容
+  VITE_SITE_URL: https://folio.duxi.dev
+  VITE_DATA_SOURCE: local
+
+jobs:
+  verify:
+    name: 类型检查与构建
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 类型检查
+        run: npm run type-check
+
+      - name: 构建静态站点
+        run: |
+          # CI 没有真实内容，回退到脱敏示例
+          if [ ! -f content/resume.json ]; then cp -r content.example content; fi
+          npm run build
+
+      - name: 检查关键产物
+        run: |
+          set -e
+          for f in dist/index.html dist/blog/index.html dist/about/index.html \
+                   dist/tags/index.html dist/404.html dist/sitemap.xml \
+                   dist/robots.txt dist/feed.xml; do
+            test -f "$f" || { echo "缺少产物: $f"; exit 1; }
+            echo "OK  $f"
+          done
+
+      - name: 敏感信息扫描
+        run: |
+          set -e
+          echo "扫描工作区中的个人敏感信息"
+          # 真实内容应只存在于被忽略的 content/，仓库任何地方出现都视为泄露。
+          # 排除 .github（本规则自身含字面量）与构建产物。
+          if grep -rInE "1536[0-9]{7}|lincanyitse@qq\.com" \
+               --exclude-dir=.git --exclude-dir=node_modules \
+               --exclude-dir=dist --exclude-dir=.github . ; then
+            echo "::error::检测到个人敏感信息，请检查是否误提交 content/"
+            exit 1
+          fi
+          echo "clean"
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ github.sha }}
+          path: dist
+          retention-days: 14
+          if-no-files-found: error
+
+  docker:
+    name: 构建并推送镜像
+    # 只在 push 到 main 或手动触发时执行，PR 不推送
+    if: github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: 登录 GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 生成镜像元数据
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+            type=ref,event=branch
+
+      - name: 构建并推送
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VITE_SITE_URL=${{ env.VITE_SITE_URL }}
+            VITE_DATA_SOURCE=${{ env.VITE_DATA_SOURCE }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: 导出镜像为 tar 供 Release 使用
+        run: |
+          # 用 metadata 输出的第一个标签，避免手拼 sha 前缀出错
+          IMAGE="$(echo "${{ steps.meta.outputs.tags }}" | head -n1)"
+          echo "exporting $IMAGE"
+          docker pull "$IMAGE"
+          docker save "$IMAGE" | gzip > duxi-folio-image.tar.gz
+          ls -lh duxi-folio-image.tar.gz
+
+      - name: 上传镜像 tar
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-image-${{ github.sha }}
+          path: duxi-folio-image.tar.gz
+          retention-days: 14

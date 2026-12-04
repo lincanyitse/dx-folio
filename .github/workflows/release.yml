@@ -1,0 +1,135 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的 tag（例如 v0.1.0）'
+        required: true
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  VITE_SITE_URL: https://folio.duxi.dev
+  VITE_DATA_SOURCE: local
+
+jobs:
+  release:
+    name: 构建并发布
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 类型检查
+        run: npm run type-check
+
+      - name: 构建静态站点
+        run: |
+          if [ ! -f content/resume.json ]; then cp -r content.example content; fi
+          npm run build
+
+      - name: 打包 dist
+        run: |
+          tar -czf duxi-folio-dist.tar.gz -C dist .
+          ls -lh duxi-folio-dist.tar.gz
+
+      - name: 设置构建工具
+        uses: docker/setup-buildx-action@v3
+
+      - name: 登录 GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 解析版本号
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: 生成镜像元数据
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ steps.ver.outputs.tag }}
+            type=raw,value=${{ steps.ver.outputs.version }}
+            type=raw,value=latest,enable=${{ startsWith(steps.ver.outputs.tag, 'v') }}
+
+      - name: 构建并推送镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VITE_SITE_URL=${{ env.VITE_SITE_URL }}
+            VITE_DATA_SOURCE=${{ env.VITE_DATA_SOURCE }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: 导出镜像 tar
+        run: |
+          IMAGE="ghcr.io/${{ github.repository }}:${{ steps.ver.outputs.tag }}"
+          docker pull "$IMAGE"
+          docker save "$IMAGE" | gzip > duxi-folio-image.tar.gz
+          ls -lh duxi-folio-image.tar.gz
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.tag }}
+          generate_release_notes: true
+          # 手动触发时 tag 可能尚不存在，允许创建
+          fail_on_unmatched_files: true
+          files: |
+            duxi-folio-dist.tar.gz
+            duxi-folio-image.tar.gz
+          body: |
+            ## 产物
+
+            | 文件 | 说明 |
+            | --- | --- |
+            | `duxi-folio-dist.tar.gz` | 静态站点产物，解压后可直接托管 |
+            | `duxi-folio-image.tar.gz` | Docker 镜像，`docker load -i` 后运行 |
+
+            ## 使用镜像
+
+            ```bash
+            docker load -i duxi-folio-image.tar.gz
+            docker run -d -p 8080:80 ghcr.io/${{ github.repository }}:${{ steps.ver.outputs.tag }}
+            ```
+
+            或直接从 GHCR 拉取：
+
+            ```bash
+            docker pull ghcr.io/${{ github.repository }}:${{ steps.ver.outputs.tag }}
+            ```
+
+            > 镜像内为脱敏示例内容（`content.example/`）。真实内容请本地构建。
