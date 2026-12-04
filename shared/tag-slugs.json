@@ -1,0 +1,16 @@
+{
+  "工程": "engineering",
+  "工程化": "tooling",
+  "工程实践": "practices",
+  "随笔": "notes",
+  "草稿": "draft",
+  "前端": "frontend",
+  "后端": "backend",
+  "响应式编程": "reactive",
+  "物联网": "iot",
+  "语音": "voice",
+  "架构": "architecture",
+  "架构设计": "architecture-design",
+  "测试": "testing",
+  "性能优化": "performance"
+}

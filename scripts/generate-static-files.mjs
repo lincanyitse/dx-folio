@@ -1,14 +1,39 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import matter from 'gray-matter'
+import MarkdownIt from 'markdown-it'
 import { generateOgImages } from './og.mjs'
 
 const ROOT = process.cwd()
 const DIST = join(ROOT, 'dist')
 const CONTENT = join(ROOT, 'content')
 const POSTS = join(CONTENT, 'posts')
+const TAG_SLUGS_FILE = join(ROOT, 'shared', 'tag-slugs.json')
 
 const FALLBACK_SITE_URL = 'http://localhost:5173'
+
+// RSS 全文用纯 markdown-it 渲染，不接 Shiki：阅读器会剥离样式，高亮没有意义。
+const md = new MarkdownIt({ html: false, linkify: true, typographer: true })
+
+const TAG_SLUGS = JSON.parse(await readFile(TAG_SLUGS_FILE, 'utf-8'))
+
+/** 与 src/data/tagSlug.ts 保持一致 */
+function tagSlug(tag) {
+  if (TAG_SLUGS[tag]) return TAG_SLUGS[tag]
+  if (/^[\w.-]+$/.test(tag)) return tag.toLowerCase()
+
+  const ascii = tag
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+  if (!ascii) {
+    let hash = 0
+    for (let i = 0; i < tag.length; i++) hash = (hash * 31 + tag.charCodeAt(i)) >>> 0
+    return `tag-${hash.toString(36)}`
+  }
+  return ascii
+}
 
 async function readEnvVar(name) {
   if (process.env[name]) return process.env[name]
@@ -50,7 +75,7 @@ async function readPosts() {
 
   for (const file of files) {
     const raw = await readFile(join(POSTS, file), 'utf-8')
-    const { data } = matter(raw)
+    const { data, content } = matter(raw)
     if (data.draft === true) continue
     const slug = file.replace(/\.md$/, '')
     posts.push({
@@ -58,13 +83,28 @@ async function readPosts() {
       date: toIsoDate(data.date),
       title: data.title ?? slug,
       description: data.description ?? '',
+      tags: Array.isArray(data.tags) ? data.tags : [],
+      html: md.render(content),
     })
   }
 
   return posts.sort((a, b) => b.date.localeCompare(a.date))
 }
 
+function collectTagSlugs(posts) {
+  const counts = new Map()
+  for (const post of posts) {
+    for (const tag of post.tags) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1)
+    }
+  }
+  return [...counts]
+    .map(([tag, count]) => ({ tag, slug: tagSlug(tag), count }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+}
+
 function buildSitemap(siteUrl, posts) {
+  const tags = collectTagSlugs(posts)
   const urls = [
     { loc: `${siteUrl}/`, changefreq: 'weekly', priority: '1.0' },
     { loc: `${siteUrl}/blog`, changefreq: 'weekly', priority: '0.8' },
@@ -73,6 +113,12 @@ function buildSitemap(siteUrl, posts) {
       lastmod: post.date,
       changefreq: 'monthly',
       priority: '0.7',
+    })),
+    { loc: `${siteUrl}/tags`, changefreq: 'weekly', priority: '0.6' },
+    ...tags.map(({ slug }) => ({
+      loc: `${siteUrl}/tags/${slug}`,
+      changefreq: 'weekly',
+      priority: '0.5',
     })),
     { loc: `${siteUrl}/about`, changefreq: 'monthly', priority: '0.5' },
   ]
@@ -126,12 +172,13 @@ function buildFeed(siteUrl, posts) {
       <guid isPermaLink="true">${escapeXml(link)}</guid>
       <pubDate>${toRfc822(post.date)}</pubDate>
       <description>${cdata(post.description)}</description>
+      <content:encoded>${cdata(post.html)}</content:encoded>
     </item>`
     })
     .join('\n')
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
     <title>dx-folio</title>
     <link>${escapeXml(siteUrl)}/</link>
