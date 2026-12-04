@@ -30,11 +30,19 @@ export function createLoaders(source: ContentSource) {
     home: () => source.getResume(),
     posts: () => source.getPosts(),
     post: async ({ params }: { params: Record<string, string | undefined> }) => {
-      const [post, resume] = await Promise.all([
-        source.getPostBySlug(params.slug ?? ''),
+      const slug = params.slug ?? ''
+      const [post, resume, all] = await Promise.all([
+        source.getPostBySlug(slug),
         source.getResume(),
+        source.getPosts(),
       ])
-      return { post, authorName: resume.name }
+
+      // getPosts 已按日期倒序，因此 index-1 是更新的一篇
+      const index = all.findIndex((item) => item.slug === slug)
+      const newer = index > 0 ? all[index - 1] : null
+      const older = index >= 0 && index < all.length - 1 ? all[index + 1] : null
+
+      return { post, authorName: resume.name, older, newer }
     },
     tags: async () => collectTags(await source.getPosts()),
     tagPosts: async ({ params }: { params: Record<string, string | undefined> }) => {

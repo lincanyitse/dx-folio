@@ -8,6 +8,8 @@
   font-weight: 600;
   color: #111827;
   margin: 1.75em 0 0.6em;
+  /* 目录锚点跳转时避免标题贴到视口顶部 */
+  scroll-margin-top: 1.5rem;
 }
 
 .markdown-body h2 {

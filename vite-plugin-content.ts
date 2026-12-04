@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import matter from 'gray-matter'
 import MarkdownIt from 'markdown-it'
+import anchor from 'markdown-it-anchor'
 import { createHighlighter, type Highlighter } from 'shiki'
 import type { ModuleNode, Plugin, ViteDevServer } from 'vite'
 import type { Post, Resume } from './src/data/types'
@@ -17,8 +18,22 @@ const SHIKI_LANGS = [
 
 let highlighter: Highlighter | null = null
 
+/**
+ * 标题锚点保留中文：锚点只用于页内跳转，不进 sitemap，
+ * 可读性比 ASCII hash 更好；浏览器会自动编码 location.hash。
+ */
+function slugifyHeading(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^\p{L}\p{N}-]/gu, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
 function createMd(): InstanceType<typeof MarkdownIt> {
-  return new MarkdownIt({
+  const instance = new MarkdownIt({
     html: false,
     linkify: true,
     typographer: true,
@@ -30,6 +45,13 @@ function createMd(): InstanceType<typeof MarkdownIt> {
       return highlighter.codeToHtml(code, { lang: language, theme: SHIKI_THEME })
     },
   })
+
+  instance.use(anchor, {
+    level: 2,
+    slugify: slugifyHeading,
+  })
+
+  return instance
 }
 
 const md = createMd()
