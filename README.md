@@ -45,10 +45,13 @@ dx-folio 是一个用 Markdown 与 JSON 驱动内容的个人站点骨架。页�
 git clone <repo-url> dx-folio
 cd dx-folio
 npm install
+cp -r content.example content   # 仓库只含脱敏示例，这一步必须有
 npm run dev
 ```
 
 默认地址：<http://localhost:5173>
+
+> `content/` 被 `.gitignore` 忽略，用于存放你自己的简历与文章。仓库里的 `content.example/` 是脱敏种子，可放心参考结构。
 
 生产构建：
 
@@ -73,8 +76,11 @@ npm run preview   # serve dist
 
 ```text
 dx-folio/
-├── content/                  # 内容源（不参与构建逻辑，只被 data 层读取）
-│   ├── resume.json           # 简历数据
+├── content/                  # 你的真实内容（.gitignore 忽略，不入仓库）
+│   ├── resume.json
+│   └── posts/
+├── content.example/          # 脱敏种子，复制为 content/ 后使用
+│   ├── resume.json
 │   └── posts/
 │       ├── hello-world.md
 │       └── draft-example.md  # draft: true，用于验证过滤

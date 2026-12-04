@@ -1,0 +1,41 @@
+{
+  "name": "示例用户",
+  "title": "示例职位",
+  "summary": "这是一份示例简历，用于演示数据结构。复制 content.example 为 content 后替换成你自己的内容。",
+  "skills": [
+    "TypeScript",
+    "React",
+    "Vue 3",
+    "Vite",
+    "Node.js",
+    "CSS / UnoCSS",
+    "性能优化",
+    "前端工程化"
+  ],
+  "experience": [
+    {
+      "company": "示例公司 A",
+      "role": "高级前端工程师",
+      "period": "2022.03 - 至今",
+      "description": "负责示例业务的前端架构设计与落地，主导构建工具迁移与组件库建设。"
+    },
+    {
+      "company": "示例公司 B",
+      "role": "前端工程师",
+      "period": "2019.07 - 2022.02",
+      "description": "参与示例产品的开发与性能治理，推动前端监控体系落地。"
+    }
+  ],
+  "projects": [
+    {
+      "name": "dx-folio",
+      "description": "个人简历 + 博客站点，支持 local/api 双数据源与 SSG 静态化。",
+      "link": "https://github.com/example/dx-folio"
+    }
+  ],
+  "contacts": {
+    "email": "example@example.com",
+    "github": "https://github.com/example",
+    "location": "示例城市"
+  }
+}

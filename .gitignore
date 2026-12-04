@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# 个人内容：真实简历与文章不进仓库，仓库只保留 content.example/ 种子
+/content/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

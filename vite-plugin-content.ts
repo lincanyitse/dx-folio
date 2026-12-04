@@ -85,6 +85,15 @@ async function readContent(
   const contentDir = join(root, 'content')
   const postsDir = join(contentDir, 'posts')
 
+  try {
+    await readFile(join(contentDir, 'resume.json'), 'utf-8')
+  } catch {
+    throw new Error(
+      `未找到 ${join(contentDir, 'resume.json')}。\n` +
+        `仓库只包含脱敏示例，请先执行：cp -r content.example content，再填入你自己的内容。`,
+    )
+  }
+
   await ensureHighlighter()
 
   const resumeRaw = await readFile(join(contentDir, 'resume.json'), 'utf-8')
