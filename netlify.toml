@@ -1,0 +1,17 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# SSG 产物按目录组织（dist/blog/<slug>/index.html），Netlify 默认可解析，
+# 因此不添加 /* -> /index.html 的 SPA fallback，否则会把 404 与深链都吞成首页。
+# 未命中路由时 Netlify 自动返回 dist/404.html。
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/og/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"

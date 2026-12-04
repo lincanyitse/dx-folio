@@ -247,6 +247,39 @@ draft: false
 - `VITE_DATA_SOURCE=api` 时，静态 HTML 仍是构建期的本地内容；接口数据在 hydration 后接管，因此首屏可能与最终内容不同。
 - 动态路由依赖 `getStaticPaths`，新增文章后需重新构建才会生成对应静态页。
 
+## 部署指南
+
+仓库自带 `vercel.json` 与 `netlify.toml`，两个平台都可以直接导入仓库构建。
+
+### Vercel
+
+1. 导入仓库，Framework Preset 选 **Vite**。
+2. Build Command 与 Output Directory 由 `vercel.json` 提供（`npm run build` / `dist`），无需手动填写。
+3. 在 *Settings → Environment Variables* 添加：
+   - `VITE_SITE_URL=https://<你的域名>`
+   - `VITE_DATA_SOURCE=local`（或 `api`，配合 `VITE_API_BASE_URL`）
+4. 绑定自定义域名后，把 `VITE_SITE_URL` 改为该域名并重新部署。
+
+### Netlify
+
+1. 导入仓库，`netlify.toml` 已声明构建命令与发布目录。
+2. 在 *Site settings → Environment variables* 添加同样的变量。
+3. 绑定域名后同样需要更新 `VITE_SITE_URL` 并重新部署。
+
+### 关于深链与 404
+
+两个平台都默认把 `/blog/<slug>` 解析到 `dist/blog/<slug>/index.html`，**不需要 SPA fallback**。若添加 `/* → /index.html` 的重写，所有未知路径都会被当成首页渲染，反而破坏 404 语义。
+
+未命中路由时平台会返回 `dist/404.html`（极简骨架，约 0.5 KB），客户端加载后渲染 404 页面。
+
+### 首次部署注意
+
+仓库不含真实内容。若你在本地已填好 `content/`，直接部署即可；若从仓库全新构建，需要在构建前准备内容（可选：把内容放到私有位置并在 CI 中注入，或改用 `VITE_DATA_SOURCE=api` 从后端取数）。
+
+### 缓存策略
+
+`/assets/*` 设置一年 immutable（文件名带哈希），`/og/*` 设置一天。HTML 不设长缓存，保证内容更新后能及时生效。
+
 ## 上线检查清单
 
 - [ ] 设置真实域名：`.env.production` 或托管平台环境变量中写入 `VITE_SITE_URL=https://<真实域名>`
