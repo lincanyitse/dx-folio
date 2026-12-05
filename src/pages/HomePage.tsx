@@ -1,6 +1,7 @@
 import { useLoaderData } from 'react-router-dom'
 import type { Resume } from '../data/types'
 import { SeoHead } from '../components/SeoHead'
+import { TagChip } from '../components/TagChip'
 
 export function HomePage() {
   const resume = useLoaderData() as Resume
@@ -11,7 +12,6 @@ export function HomePage() {
         title={`${resume.name} · ${resume.title}`}
         fullTitle
         description={resume.summary}
-        ogImage="/og/default.png"
       />
 
       <section className="mb-10">
@@ -24,9 +24,7 @@ export function HomePage() {
         <h2 className="section-title">技能</h2>
         <div className="flex flex-wrap gap-2">
           {resume.skills.map((skill) => (
-            <span key={skill} className="tag-chip">
-              {skill}
-            </span>
+            <TagChip key={skill} tag={skill} />
           ))}
         </div>
       </section>
@@ -58,7 +56,7 @@ export function HomePage() {
                   href={project.link}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                  className="font-medium link-accent"
                 >
                   {project.name}
                 </a>

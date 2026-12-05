@@ -9,7 +9,7 @@ export function BlogListPage() {
 
   return (
     <div>
-      <SeoHead title="博客" description="技术随笔与工程实践记录。" ogImage="/og/default.png" />
+      <SeoHead title="博客" description="技术随笔与工程实践记录。" />
       <PageTitle>博客</PageTitle>
       <PostList posts={posts} />
     </div>

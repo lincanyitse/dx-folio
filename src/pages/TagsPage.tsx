@@ -8,7 +8,7 @@ export function TagsPage() {
 
   return (
     <div>
-      <SeoHead title="标签" description="按标签浏览全部文章。" ogImage="/og/default.png" />
+      <SeoHead title="标签" description="按标签浏览全部文章。" />
       <PageTitle>标签</PageTitle>
 
       {tags.length === 0 && <p className="text-muted">还没有标签。</p>}

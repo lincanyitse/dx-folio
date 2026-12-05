@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite-react-ssg build && tsx scripts/generate-static-files.ts",
     "lint": "oxlint",
-    "test": "node scripts/run-vitest.mjs",
+    "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "preview": "serve dist",

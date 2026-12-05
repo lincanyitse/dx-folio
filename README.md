@@ -31,7 +31,7 @@ content/*.md  ──►  Vite 插件（构建期解析）  ──►  virtual:co
 - **代码高亮** — 构建期用 Shiki 着色，输出内联样式；双主题（亮/暗）跟随页面主题切换。
 - **暗黑模式** — 跟随系统偏好，支持手动切换并记住选择，首屏无闪白。
 - **文章体验** — 自动生成目录（TOC）、上一篇/下一篇导航、标签页。
-- **样式零框架** — UnoCSS 原子类 + 少量 Markdown 排版样式，不引入 UI 库。
+- **样式零框架** — UnoCSS 原子类 + shortcuts（`text-strong` / `text-body` / `text-muted` / `border-line` / `section-title` / `tag-chip` / `link-accent`）+ 少量 Markdown 排版样式，不引入 UI 库。
 - **TypeScript 严格模式** — `strict` + `noUnusedLocals` + `verbatimModuleSyntax`，`tsc --noEmit` 全量校验。
 
 ## 技术栈
@@ -46,7 +46,7 @@ content/*.md  ──►  Vite 插件（构建期解析）  ──►  virtual:co
 | 内容读取 | 自定义 Vite 插件 → 虚拟模块 `virtual:content` |
 | 代码高亮 | [Shiki](https://shiki.style)（`vitesse-light` / `vitesse-dark` 双主题） |
 | 社交图 | [satori](https://github.com/vercel/satori) + [@resvg/resvg-js](https://github.com/thx/resvg-js)（构建期生成 PNG） |
-| 样式 | [UnoCSS](https://unocss.dev)（`presetWind3` + `presetAttributify` + `transformerDirectives`） |
+| 样式 | [UnoCSS](https://unocss.dev)（`presetWind3` + `presetAttributify` + `transformerDirectives`，含 shortcuts） |
 
 ## 快速开始
 
@@ -106,8 +106,7 @@ duxi-folio/
 │   └── theme-boot.ts         # 首屏主题脚本（index.html 与 404.html 共用）
 ├── scripts/
 │   ├── generate-static-files.ts  # sitemap / robots / feed / 404
-│   ├── og.ts                     # OpenGraph 图片生成
-│   └── run-vitest.mjs            # 在 Windows 上以真实路径启动 Vitest
+│   └── og.ts                     # OpenGraph 图片生成
 ├── src/
 │   ├── components/
 │   │   ├── ErrorPage.tsx          # 根路由 errorElement
@@ -123,7 +122,9 @@ duxi-folio/
 │   │   ├── localSource.ts         # 读取 virtual:content
 │   │   ├── apiSource.ts           # 远程 API 实现
 │   │   └── index.ts               # 按环境变量选择并导出 dataSource
-│   ├── lib/extractToc.ts          # 从 HTML 提取 h2/h3
+│   ├── lib/
+│   │   ├── extractToc.ts          # 从 HTML 提取 h2/h3
+│   │   └── siteUrl.ts             # 站点根地址（构建期常量）
 │   ├── pages/                     # 7 个页面组件（数据经 useLoaderData）
 │   ├── router/
 │   │   ├── index.tsx              # routes + loader / getStaticPaths

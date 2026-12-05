@@ -54,25 +54,28 @@ function escapeXml(value: string): string {
 
 async function readPosts(): Promise<FeedPost[]> {
   const files = (await readdir(POSTS)).filter((file) => file.endsWith('.md'))
-  const posts: FeedPost[] = []
 
-  for (const file of files) {
-    const raw = await readFile(join(POSTS, file), 'utf-8')
-    const { data, content } = matter(raw)
-    const slug = file.replace(/\.md$/, '')
-    const frontmatter = normalizeFrontmatter(data as Record<string, unknown>, slug)
-    if (frontmatter.draft) continue
-    posts.push({
-      slug,
-      date: frontmatter.date,
-      title: frontmatter.title,
-      description: frontmatter.description,
-      tags: frontmatter.tags,
-      html: md.render(content),
-    })
-  }
+  const posts = await Promise.all(
+    files.map(async (file) => {
+      const raw = await readFile(join(POSTS, file), 'utf-8')
+      const { data, content } = matter(raw)
+      const slug = file.replace(/\.md$/, '')
+      const frontmatter = normalizeFrontmatter(data as Record<string, unknown>, slug)
+      if (frontmatter.draft) return null
+      return {
+        slug,
+        date: frontmatter.date,
+        title: frontmatter.title,
+        description: frontmatter.description,
+        tags: frontmatter.tags,
+        html: md.render(content),
+      }
+    }),
+  )
 
-  return posts.sort((a, b) => b.date.localeCompare(a.date))
+  return posts
+    .filter((post): post is FeedPost => post !== null)
+    .sort((a, b) => b.date.localeCompare(a.date))
 }
 
 function buildSitemap(siteUrl: string, posts: FeedPost[]): string {
@@ -218,36 +221,33 @@ async function main(): Promise<void> {
 
   const posts = await readPosts()
 
-  await writeFile(join(DIST, 'sitemap.xml'), buildSitemap(siteUrl, posts), 'utf-8')
-  await writeFile(join(DIST, 'robots.txt'), buildRobots(siteUrl), 'utf-8')
-  await writeFile(
-    join(DIST, 'feed.xml'),
-    buildFeed(siteUrl, posts, site.siteName, site.siteDescription),
-    'utf-8',
-  )
-  await writeFile(
-    join(DIST, '404.html'),
-    await build404(join(DIST, 'index.html'), site.siteName),
-    'utf-8',
-  )
+  const ogTask = generateOgImages({
+    posts,
+    siteName: site.siteName,
+    siteUrl,
+    outDir: DIST,
+  }).catch((error: unknown) => {
+    console.warn('[og] 生成过程异常，跳过：', error instanceof Error ? error.message : String(error))
+  })
+
+  await Promise.all([
+    writeFile(join(DIST, 'sitemap.xml'), buildSitemap(siteUrl, posts), 'utf-8'),
+    writeFile(join(DIST, 'robots.txt'), buildRobots(siteUrl), 'utf-8'),
+    writeFile(
+      join(DIST, 'feed.xml'),
+      buildFeed(siteUrl, posts, site.siteName, site.siteDescription),
+      'utf-8',
+    ),
+    build404(join(DIST, 'index.html'), site.siteName).then((html) =>
+      writeFile(join(DIST, '404.html'), html, 'utf-8'),
+    ),
+  ])
 
   console.log(
     `[static-files] sitemap.xml, robots.txt, feed.xml, 404.html generated (site: ${siteUrl}, posts: ${posts.length})`,
   )
 
-  try {
-    await generateOgImages({
-      posts,
-      siteName: site.siteName,
-      siteUrl,
-      outDir: DIST,
-    })
-  } catch (error) {
-    console.warn(
-      '[og] 生成过程异常，跳过：',
-      error instanceof Error ? error.message : String(error),
-    )
-  }
+  await ogTask
 }
 
 main().catch((error: unknown) => {

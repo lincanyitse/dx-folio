@@ -1,13 +1,11 @@
 import { Link, useLoaderData } from 'react-router-dom'
-import { normalizeSiteUrl } from '../../shared/site.ts'
 import type { Post, PostSummary } from '../data/types'
 import { PageTitle } from '../components/PageTitle'
 import { SeoHead } from '../components/SeoHead'
 import { TableOfContents } from '../components/TableOfContents'
 import { TagChip } from '../components/TagChip'
 import { extractToc } from '../lib/extractToc'
-
-const SITE_URL = normalizeSiteUrl(import.meta.env.VITE_SITE_URL)
+import { SITE_URL } from '../lib/siteUrl'
 
 interface PostLoaderData {
   post: Post | null
@@ -24,7 +22,7 @@ export function BlogPostPage() {
       <div>
         <SeoHead title="文章不存在" />
         <PageTitle className="mb-3">文章不存在</PageTitle>
-        <Link to="/blog" className="text-blue-600 dark:text-blue-400 hover:underline">
+        <Link to="/blog" className="link-accent">
           ← 返回博客列表
         </Link>
       </div>
@@ -82,7 +80,7 @@ export function BlogPostPage() {
       )}
 
       <p className="mt-10">
-        <Link to="/blog" className="text-blue-600 dark:text-blue-400 hover:underline">
+        <Link to="/blog" className="link-accent">
           ← 返回博客列表
         </Link>
       </p>

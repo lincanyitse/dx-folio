@@ -50,26 +50,30 @@ function isSiteConfigPatch(value: unknown): value is Partial<SiteConfig> {
   )
 }
 
-export const apiSource: ContentSource = {
-  async getSiteConfig(): Promise<SiteConfig> {
-    const base = resolveSiteConfig(import.meta.env)
-    if (!BASE_URL) return base
+// SSG 构建期根 loader 会对每个路由执行一次，缓存避免重复请求 /site。
+let siteConfigCache: Promise<SiteConfig> | null = null
 
-    try {
-      const response = await fetch(endpoint('/site'), { headers: { Accept: 'application/json' } })
-      if (!response.ok) return base
-      const data: unknown = await response.json()
-      if (!isSiteConfigPatch(data)) {
-        console.warn('[duxi-folio] /site 返回的字段类型不正确，已回退到环境变量')
+export const apiSource: ContentSource = {
+  getSiteConfig(): Promise<SiteConfig> {
+    siteConfigCache ??= (async () => {
+      const base = resolveSiteConfig(import.meta.env)
+      if (!BASE_URL) return base
+
+      try {
+        const { data } = await request<unknown>('/site')
+        if (!isSiteConfigPatch(data)) {
+          console.warn('[duxi-folio] /site 返回的字段类型不正确，已回退到环境变量')
+          return base
+        }
+        return mergeSiteConfig(base, data)
+      } catch (error) {
+        console.warn(
+          `[duxi-folio] /site 不可用，已回退到环境变量：${error instanceof Error ? error.message : String(error)}`,
+        )
         return base
       }
-      return mergeSiteConfig(base, data)
-    } catch (error) {
-      console.warn(
-        `[duxi-folio] /site 不可用，已回退到环境变量：${error instanceof Error ? error.message : String(error)}`,
-      )
-      return base
-    }
+    })()
+    return siteConfigCache
   },
 
   async getResume(): Promise<Resume> {

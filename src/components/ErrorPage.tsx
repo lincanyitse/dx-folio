@@ -19,7 +19,7 @@ export function ErrorPage() {
       <pre className="text-sm bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 rounded p-3 mb-6 whitespace-pre-wrap break-all">
         {message}
       </pre>
-      <Link to="/" className="text-blue-600 dark:text-blue-400 hover:underline">
+      <Link to="/" className="link-accent">
         ← 返回首页
       </Link>
     </div>

@@ -12,8 +12,6 @@ import { TagPostsPage } from '../pages/TagPostsPage'
 import { AboutPage } from '../pages/AboutPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 
-export { collectTags }
-
 /** 路由的 loader 定义集中在这里，便于 api 模式下替换掉 SSG 的静态 loader。 */
 export function createLoaders(source: ContentSource) {
   return {

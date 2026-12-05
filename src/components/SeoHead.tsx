@@ -1,6 +1,6 @@
 import { Head } from 'vite-react-ssg'
-import { normalizeSiteUrl } from '../../shared/site.ts'
 import { useSiteConfig } from '../router/useSiteConfig'
+import { SITE_URL } from '../lib/siteUrl'
 
 interface SeoHeadProps {
   /** 页面名。默认拼成「页面名 · 站点名」；fullTitle 时原样使用。 */
@@ -13,8 +13,6 @@ interface SeoHeadProps {
   type?: 'website' | 'article'
 }
 
-const SITE_URL = normalizeSiteUrl(import.meta.env.VITE_SITE_URL)
-
 function absoluteUrl(path: string): string {
   if (/^https?:\/\//.test(path)) return path
   return `${SITE_URL}${path.startsWith('/') ? '' : '/'}${path}`
@@ -25,7 +23,7 @@ export function SeoHead({
   fullTitle = false,
   description,
   jsonLd,
-  ogImage,
+  ogImage = '/og/default.png',
   type = 'website',
 }: SeoHeadProps) {
   const { siteName } = useSiteConfig()

@@ -17,11 +17,10 @@ export function TagPostsPage() {
       <SeoHead
         title={`标签：${tag}`}
         description={`标签「${tag}」下的全部文章。`}
-        ogImage="/og/default.png"
       />
 
       <p className="text-sm mb-2">
-        <Link to="/tags" className="text-blue-600 dark:text-blue-400 hover:underline">
+        <Link to="/tags" className="link-accent">
           ← 全部标签
         </Link>
       </p>
