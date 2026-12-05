@@ -106,7 +106,9 @@ export async function generateOgImages({ posts, siteName, siteUrl, outDir }) {
       await writeFile(join(ogDir, target.file), png)
       ok++
     } catch (error) {
-      console.warn(`[og] 生成 ${target.file} 失败：${error instanceof Error ? error.message : String(error)}`)
+      console.warn(
+        `[og] 生成 ${target.file} 失败：${error instanceof Error ? error.message : String(error)}`,
+      )
     }
   }
 

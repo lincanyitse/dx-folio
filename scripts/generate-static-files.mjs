@@ -199,7 +199,8 @@ ${items}
 async function build404(htmlEntry) {
   const indexHtml = await readFile(htmlEntry, 'utf-8')
 
-  const scripts = indexHtml.match(/<script[^>]*type="module"[^>]*src="[^"]*"[^>]*><\/script>/g) ?? []
+  const scripts =
+    indexHtml.match(/<script[^>]*type="module"[^>]*src="[^"]*"[^>]*><\/script>/g) ?? []
   const stylesheets = indexHtml.match(/<link[^>]*rel="stylesheet"[^>]*>/g) ?? []
   const hashMatch = indexHtml.match(/__VITE_REACT_SSG_HASH__\s*=\s*'([^']+)'/)
 
@@ -248,7 +249,9 @@ async function main() {
   await writeFile(join(DIST, 'feed.xml'), buildFeed(siteUrl, posts), 'utf-8')
   await writeFile(join(DIST, '404.html'), await build404(join(DIST, 'index.html')), 'utf-8')
 
-  console.log(`[static-files] sitemap.xml, robots.txt, feed.xml, 404.html generated (site: ${siteUrl}, posts: ${posts.length})`)
+  console.log(
+    `[static-files] sitemap.xml, robots.txt, feed.xml, 404.html generated (site: ${siteUrl}, posts: ${posts.length})`,
+  )
 
   try {
     await generateOgImages({
@@ -258,7 +261,10 @@ async function main() {
       outDir: DIST,
     })
   } catch (error) {
-    console.warn('[og] 生成过程异常，跳过：', error instanceof Error ? error.message : String(error))
+    console.warn(
+      '[og] 生成过程异常，跳过：',
+      error instanceof Error ? error.message : String(error),
+    )
   }
 }
 

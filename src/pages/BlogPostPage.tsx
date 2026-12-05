@@ -20,7 +20,9 @@ export function BlogPostPage() {
     return (
       <div>
         <SeoHead title="文章不存在 · 独阋 Folio" />
-        <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 mb-3">文章不存在</h1>
+        <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 mb-3">
+          文章不存在
+        </h1>
         <Link to="/blog" className="text-blue-600 dark:text-blue-400 hover:underline">
           ← 返回博客列表
         </Link>
@@ -55,7 +57,9 @@ export function BlogPostPage() {
       />
 
       <header className="mb-6">
-        <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 mb-2">{post.title}</h1>
+        <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 mb-2">
+          {post.title}
+        </h1>
         <p className="text-sm text-neutral-500 dark:text-neutral-400">{post.date}</p>
         {post.tags.length > 0 && (
           <div className="flex flex-wrap gap-2 mt-2">
@@ -73,10 +77,7 @@ export function BlogPostPage() {
 
       <TableOfContents items={toc} />
 
-      <div
-        className="markdown-body"
-        dangerouslySetInnerHTML={{ __html: post.html }}
-      />
+      <div className="markdown-body" dangerouslySetInnerHTML={{ __html: post.html }} />
 
       {(older || newer) && (
         <nav className="mt-14 grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="相邻文章">
@@ -114,7 +115,9 @@ function PostNavCard({
       className={`block rounded border border-neutral-200 dark:border-neutral-800 px-4 py-3 no-underline hover:border-neutral-400 dark:hover:border-neutral-600 transition-colors ${align}`}
     >
       <span className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">{label}</span>
-      <span className="block text-sm font-medium text-neutral-900 dark:text-neutral-100">{post.title}</span>
+      <span className="block text-sm font-medium text-neutral-900 dark:text-neutral-100">
+        {post.title}
+      </span>
     </Link>
   )
 }

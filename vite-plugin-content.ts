@@ -13,8 +13,26 @@ const RESOLVED_ID = '\0' + VIRTUAL_ID
 const SHIKI_THEME_LIGHT = 'vitesse-light'
 const SHIKI_THEME_DARK = 'vitesse-dark'
 const SHIKI_LANGS = [
-  'ts', 'js', 'tsx', 'jsx', 'vue', 'css', 'html', 'json', 'bash', 'shell', 'markdown', 'yaml', 'diff', 'text',
-  'java', 'python', 'go', 'rust', 'sql', 'toml',
+  'ts',
+  'js',
+  'tsx',
+  'jsx',
+  'vue',
+  'css',
+  'html',
+  'json',
+  'bash',
+  'shell',
+  'markdown',
+  'yaml',
+  'diff',
+  'text',
+  'java',
+  'python',
+  'go',
+  'rust',
+  'sql',
+  'toml',
 ]
 
 let highlighter: Highlighter | null = null
@@ -107,9 +125,7 @@ async function ensureHighlighter(): Promise<void> {
   })
 }
 
-async function readContent(
-  root: string,
-): Promise<{ resume: Resume; posts: Post[] }> {
+async function readContent(root: string): Promise<{ resume: Resume; posts: Post[] }> {
   const contentDir = join(root, 'content')
   const postsDir = join(contentDir, 'posts')
 

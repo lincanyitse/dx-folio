@@ -1,0 +1,7 @@
+dist
+node_modules
+content
+content.example
+package-lock.json
+*.md
+.cursor

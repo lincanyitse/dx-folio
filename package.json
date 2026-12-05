@@ -10,6 +10,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite-react-ssg build && node scripts/generate-static-files.mjs",
     "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "preview": "serve dist",
     "type-check": "tsc --noEmit"
   },
@@ -31,6 +33,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "markdown-it-anchor": "^10.1.0",
     "oxlint": "^1.94.0",
+    "prettier": "^3.10.2",
     "satori": "^0.64.3",
     "serve": "^14.2.8",
     "shiki": "^4.6.0",

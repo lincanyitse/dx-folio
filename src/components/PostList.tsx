@@ -23,7 +23,9 @@ export function PostList({ posts, emptyText = '还没有文章。' }: PostListPr
             {post.title}
           </Link>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">{post.date}</p>
-          <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed mt-1">{post.description}</p>
+          <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed mt-1">
+            {post.description}
+          </p>
           {post.tags.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-2">
               {post.tags.map((tag) => (

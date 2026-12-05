@@ -9,5 +9,5 @@ services:
     image: duxi-folio:local
     container_name: duxi-folio
     ports:
-      - "8080:80"
+      - '8080:80'
     restart: unless-stopped

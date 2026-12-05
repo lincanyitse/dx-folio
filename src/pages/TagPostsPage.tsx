@@ -24,7 +24,9 @@ export function TagPostsPage() {
           ← 全部标签
         </Link>
       </p>
-      <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 mb-6">标签：{tag}</h1>
+      <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 mb-6">
+        标签：{tag}
+      </h1>
 
       <PostList posts={posts} emptyText="该标签下还没有文章。" />
     </div>

@@ -29,9 +29,7 @@ export function SeoHead({ title, description, jsonLd, ogImage }: SeoHeadProps) {
       {image && <meta property="og:image" content={image} />}
       {image && <meta name="twitter:card" content="summary_large_image" />}
       {image && <meta name="twitter:image" content={image} />}
-      {jsonLd && (
-        <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>
-      )}
+      {jsonLd && <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>}
     </Head>
   )
 }

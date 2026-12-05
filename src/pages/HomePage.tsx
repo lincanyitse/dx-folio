@@ -38,7 +38,9 @@ export function HomePage() {
       </section>
 
       <section className="mb-10">
-        <h2 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100 mb-3">工作经历</h2>
+        <h2 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100 mb-3">
+          工作经历
+        </h2>
         <ul className="space-y-5">
           {resume.experience.map((item) => (
             <li
@@ -49,7 +51,9 @@ export function HomePage() {
                 <span className="font-medium text-neutral-900 dark:text-neutral-100">
                   {item.company} · {item.role}
                 </span>
-                <span className="text-sm text-neutral-500 dark:text-neutral-400">{item.period}</span>
+                <span className="text-sm text-neutral-500 dark:text-neutral-400">
+                  {item.period}
+                </span>
               </div>
               <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed mt-1">
                 {item.description}
@@ -87,7 +91,9 @@ export function HomePage() {
       </section>
 
       <section>
-        <h2 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100 mb-3">联系方式</h2>
+        <h2 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100 mb-3">
+          联系方式
+        </h2>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
           {Object.entries(resume.contacts).map(([key, value]) => (
             <div key={key} className="flex gap-2">
