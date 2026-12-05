@@ -8,8 +8,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite-react-ssg build && node scripts/generate-static-files.mjs",
+    "build": "tsc --noEmit && vite-react-ssg build && tsx scripts/generate-static-files.ts",
     "lint": "oxlint",
+    "test": "node scripts/run-vitest.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "preview": "serve dist",
@@ -37,9 +38,11 @@
     "satori": "^0.64.3",
     "serve": "^14.2.8",
     "shiki": "^4.6.0",
+    "tsx": "^4.23.15",
     "typescript": "~7.0.2",
     "unocss": "^66.13.0",
     "vite": "^8.4.0",
-    "vite-react-ssg": "^0.9.3"
+    "vite-react-ssg": "^0.9.3",
+    "vitest": "^4.1.12"
   }
 }

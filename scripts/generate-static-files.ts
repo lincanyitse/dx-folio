@@ -2,59 +2,48 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import matter from 'gray-matter'
 import MarkdownIt from 'markdown-it'
-import { generateOgImages } from './og.mjs'
+import { loadEnv } from 'vite'
+import { normalizeFrontmatter } from '../shared/frontmatter.ts'
+import { normalizeSiteUrl, resolveSiteConfig } from '../shared/site.ts'
+import { collectTags } from '../shared/tag.ts'
+import { THEME_BOOT_SCRIPT } from '../shared/theme-boot.ts'
+import { generateOgImages } from './og.ts'
 
 const ROOT = process.cwd()
 const DIST = join(ROOT, 'dist')
 const CONTENT = join(ROOT, 'content')
 const POSTS = join(CONTENT, 'posts')
-const TAG_SLUGS_FILE = join(ROOT, 'shared', 'tag-slugs.json')
-
-const FALLBACK_SITE_URL = 'http://localhost:5173'
 
 // RSS 全文用纯 markdown-it 渲染，不接 Shiki：阅读器会剥离样式，高亮没有意义。
 const md = new MarkdownIt({ html: false, linkify: true, typographer: true })
 
-const TAG_SLUGS = JSON.parse(await readFile(TAG_SLUGS_FILE, 'utf-8'))
-
-/** 与 src/data/tagSlug.ts 保持一致 */
-function tagSlug(tag) {
-  if (TAG_SLUGS[tag]) return TAG_SLUGS[tag]
-  if (/^[\w.-]+$/.test(tag)) return tag.toLowerCase()
-
-  const ascii = tag
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-
-  if (!ascii) {
-    let hash = 0
-    for (let i = 0; i < tag.length; i++) hash = (hash * 31 + tag.charCodeAt(i)) >>> 0
-    return `tag-${hash.toString(36)}`
-  }
-  return ascii
+interface FeedPost {
+  slug: string
+  date: string
+  title: string
+  description: string
+  tags: string[]
+  html: string
 }
 
-async function readEnvVar(name) {
-  if (process.env[name]) return process.env[name]
-
-  for (const file of ['.env.local', '.env.production', '.env']) {
-    try {
-      const raw = await readFile(join(ROOT, file), 'utf-8')
-      for (const line of raw.split(/\r?\n/)) {
-        const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/)
-        if (match && match[1] === name) {
-          return match[2].replace(/^["']|["']$/g, '').trim()
-        }
-      }
-    } catch {
-      // 文件不存在，继续找下一个
-    }
-  }
-  return undefined
+interface SitemapUrl {
+  loc: string
+  lastmod?: string
+  changefreq?: string
+  priority?: string
 }
 
-function escapeXml(value) {
+/** shell 环境变量优先，其次是 Vite 按 production 模式加载的 .env 文件。 */
+function readBuildEnv(): Record<string, string> {
+  const fromFiles = loadEnv('production', ROOT, '')
+  const merged: Record<string, string> = { ...fromFiles }
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith('VITE_') && value !== undefined) merged[key] = value
+  }
+  return merged
+}
+
+function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -63,27 +52,22 @@ function escapeXml(value) {
     .replace(/'/g, '&apos;')
 }
 
-function toIsoDate(value) {
-  if (!value) return ''
-  const date = value instanceof Date ? value : new Date(String(value))
-  return Number.isNaN(date.getTime()) ? String(value) : date.toISOString().slice(0, 10)
-}
-
-async function readPosts() {
+async function readPosts(): Promise<FeedPost[]> {
   const files = (await readdir(POSTS)).filter((file) => file.endsWith('.md'))
-  const posts = []
+  const posts: FeedPost[] = []
 
   for (const file of files) {
     const raw = await readFile(join(POSTS, file), 'utf-8')
     const { data, content } = matter(raw)
-    if (data.draft === true) continue
     const slug = file.replace(/\.md$/, '')
+    const frontmatter = normalizeFrontmatter(data as Record<string, unknown>, slug)
+    if (frontmatter.draft) continue
     posts.push({
       slug,
-      date: toIsoDate(data.date),
-      title: data.title ?? slug,
-      description: data.description ?? '',
-      tags: Array.isArray(data.tags) ? data.tags : [],
+      date: frontmatter.date,
+      title: frontmatter.title,
+      description: frontmatter.description,
+      tags: frontmatter.tags,
       html: md.render(content),
     })
   }
@@ -91,21 +75,9 @@ async function readPosts() {
   return posts.sort((a, b) => b.date.localeCompare(a.date))
 }
 
-function collectTagSlugs(posts) {
-  const counts = new Map()
-  for (const post of posts) {
-    for (const tag of post.tags) {
-      counts.set(tag, (counts.get(tag) ?? 0) + 1)
-    }
-  }
-  return [...counts]
-    .map(([tag, count]) => ({ tag, slug: tagSlug(tag), count }))
-    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
-}
-
-function buildSitemap(siteUrl, posts) {
-  const tags = collectTagSlugs(posts)
-  const urls = [
+function buildSitemap(siteUrl: string, posts: FeedPost[]): string {
+  const tags = collectTags(posts)
+  const urls: SitemapUrl[] = [
     { loc: `${siteUrl}/`, changefreq: 'weekly', priority: '1.0' },
     { loc: `${siteUrl}/blog`, changefreq: 'weekly', priority: '0.8' },
     ...posts.map((post) => ({
@@ -140,7 +112,7 @@ ${entries}
 `
 }
 
-function buildRobots(siteUrl) {
+function buildRobots(siteUrl: string): string {
   return `User-agent: *
 Allow: /
 
@@ -149,19 +121,24 @@ Sitemap: ${siteUrl}/sitemap.xml
 }
 
 /** CDATA 中出现 ]]> 会提前闭合，拆成两段 CDATA 拼回等价的文本。 */
-function cdata(value) {
-  return `<![CDATA[${String(value).replace(/]]>/g, ']]]]><![CDATA[>')}]]>`
+function cdata(value: string): string {
+  return `<![CDATA[${value.replace(/]]>/g, ']]]]><![CDATA[>')}]]>`
 }
 
-function toRfc822(isoDate) {
+function toRfc822(isoDate: string): string {
   if (!isoDate) return ''
   const date = new Date(`${isoDate}T00:00:00Z`)
   return Number.isNaN(date.getTime()) ? '' : date.toUTCString()
 }
 
-function buildFeed(siteUrl, posts) {
+function buildFeed(
+  siteUrl: string,
+  posts: FeedPost[],
+  siteName: string,
+  siteDescription: string,
+): string {
   const latest = posts[0]?.date
-  const lastBuild = toRfc822(latest) || new Date().toUTCString()
+  const lastBuild = toRfc822(latest ?? '') || new Date().toUTCString()
 
   const items = posts
     .map((post) => {
@@ -180,9 +157,9 @@ function buildFeed(siteUrl, posts) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
-    <title>独阋 Folio</title>
+    <title>${escapeXml(siteName)}</title>
     <link>${escapeXml(siteUrl)}/</link>
-    <description>个人简历与技术博客</description>
+    <description>${escapeXml(siteDescription)}</description>
     <language>zh-CN</language>
     <lastBuildDate>${lastBuild}</lastBuildDate>
     <atom:link href="${escapeXml(siteUrl)}/feed.xml" rel="self" type="application/rss+xml"/>
@@ -196,8 +173,12 @@ ${items}
  * 极简 404：只保留 html 骨架 + 资源引用，不含预渲染内容与 loaderData。
  * 资源路径从构建好的 index.html 提取，哈希自动跟随构建结果。
  */
-async function build404(htmlEntry) {
+async function build404(htmlEntry: string, siteName: string): Promise<string> {
   const indexHtml = await readFile(htmlEntry, 'utf-8')
+  const sourceHtml = await readFile(join(ROOT, 'index.html'), 'utf-8')
+  if (!sourceHtml.includes(THEME_BOOT_SCRIPT)) {
+    throw new Error('index.html 的主题初始化脚本与 shared/theme-boot.ts 不一致，请同步两边。')
+  }
 
   const scripts =
     indexHtml.match(/<script[^>]*type="module"[^>]*src="[^"]*"[^>]*><\/script>/g) ?? []
@@ -214,17 +195,9 @@ async function build404(htmlEntry) {
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>404 · 独阋 Folio</title>
+    <title>404 · ${escapeXml(siteName)}</title>
     <script>
-      ;(function () {
-        try {
-          var saved = localStorage.getItem('theme')
-          var dark = saved
-            ? saved === 'dark'
-            : window.matchMedia('(prefers-color-scheme: dark)').matches
-          if (dark) document.documentElement.classList.add('dark')
-        } catch (e) {}
-      })()
+      ${THEME_BOOT_SCRIPT}
     </script>
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f0f10" media="(prefers-color-scheme: dark)" />
@@ -238,16 +211,25 @@ ${hashScript}  </body>
 `
 }
 
-async function main() {
-  const rawSiteUrl = await readEnvVar('VITE_SITE_URL')
-  const siteUrl = (rawSiteUrl || FALLBACK_SITE_URL).replace(/\/+$/, '')
+async function main(): Promise<void> {
+  const env = readBuildEnv()
+  const siteUrl = normalizeSiteUrl(env.VITE_SITE_URL)
+  const site = resolveSiteConfig(env)
 
   const posts = await readPosts()
 
   await writeFile(join(DIST, 'sitemap.xml'), buildSitemap(siteUrl, posts), 'utf-8')
   await writeFile(join(DIST, 'robots.txt'), buildRobots(siteUrl), 'utf-8')
-  await writeFile(join(DIST, 'feed.xml'), buildFeed(siteUrl, posts), 'utf-8')
-  await writeFile(join(DIST, '404.html'), await build404(join(DIST, 'index.html')), 'utf-8')
+  await writeFile(
+    join(DIST, 'feed.xml'),
+    buildFeed(siteUrl, posts, site.siteName, site.siteDescription),
+    'utf-8',
+  )
+  await writeFile(
+    join(DIST, '404.html'),
+    await build404(join(DIST, 'index.html'), site.siteName),
+    'utf-8',
+  )
 
   console.log(
     `[static-files] sitemap.xml, robots.txt, feed.xml, 404.html generated (site: ${siteUrl}, posts: ${posts.length})`,
@@ -256,7 +238,7 @@ async function main() {
   try {
     await generateOgImages({
       posts,
-      siteName: '独阋 Folio',
+      siteName: site.siteName,
       siteUrl,
       outDir: DIST,
     })
@@ -268,7 +250,7 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+main().catch((error: unknown) => {
   console.error('[static-files] failed:', error)
   process.exit(1)
 })

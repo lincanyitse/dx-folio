@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Resvg } from '@resvg/resvg-js'
+import type { ReactNode } from 'react'
 import satori from 'satori'
 
 const WIDTH = 1200
@@ -8,30 +9,61 @@ const HEIGHT = 630
 const FONT_DIR = 'node_modules/@fontsource-variable/noto-sans-sc/files'
 const FONT_FAMILY = 'Noto Sans SC'
 
-let fontsPromise = null
+interface SatoriStyle {
+  [key: string]: string | number
+}
+
+interface SatoriElement {
+  type: string
+  props: {
+    style: SatoriStyle
+    children?: SatoriElement | SatoriElement[] | string
+  }
+}
+
+interface FontFace {
+  name: string
+  data: Buffer
+  weight: 400
+  style: 'normal'
+}
+
+let fontsPromise: Promise<FontFace[]> | null = null
 
 /** Noto Sans SC 按 unicode-range 切成 101 个分片，全部作为 fallback 载入。 */
-function loadFonts() {
+function loadFonts(): Promise<FontFace[]> {
   fontsPromise ??= (async () => {
     const files = (await readdir(FONT_DIR)).filter((file) => file.endsWith('.woff2'))
     return Promise.all(
       files.map(async (file) => ({
         name: FONT_FAMILY,
         data: await readFile(join(FONT_DIR, file)),
-        weight: 400,
-        style: 'normal',
+        weight: 400 as const,
+        style: 'normal' as const,
       })),
     )
   })()
   return fontsPromise
 }
 
-function el(type, style, children) {
+function el(
+  type: string,
+  style: SatoriStyle,
+  children: SatoriElement | SatoriElement[] | string,
+): SatoriElement {
   // satori 要求每个多子节点容器显式声明 display:flex，否则子节点会被丢弃
   return { type, props: { style: { display: 'flex', ...style }, children } }
 }
 
-function buildMarkup({ title, siteName, siteUrl }) {
+function buildMarkup({
+  title,
+  siteName,
+  siteUrl,
+}: {
+  title: string
+  siteName: string
+  siteUrl: string
+}): SatoriElement {
   const footer = el(
     'div',
     { justifyContent: 'space-between', alignItems: 'center', width: '100%' },
@@ -75,9 +107,17 @@ function buildMarkup({ title, siteName, siteUrl }) {
 /**
  * 生成一张 PNG。任何失败都抛出，由调用方决定是否中断。
  */
-export async function renderOgPng({ title, siteName, siteUrl }) {
+export async function renderOgPng({
+  title,
+  siteName,
+  siteUrl,
+}: {
+  title: string
+  siteName: string
+  siteUrl: string
+}): Promise<Buffer> {
   const fonts = await loadFonts()
-  const svg = await satori(buildMarkup({ title, siteName, siteUrl }), {
+  const svg = await satori(buildMarkup({ title, siteName, siteUrl }) as ReactNode, {
     width: WIDTH,
     height: HEIGHT,
     fonts,
@@ -89,7 +129,17 @@ export async function renderOgPng({ title, siteName, siteUrl }) {
  * 批量生成 OG 图。单张失败只记 warn，不影响其余，也不阻断构建。
  * 返回成功生成的数量。
  */
-export async function generateOgImages({ posts, siteName, siteUrl, outDir }) {
+export async function generateOgImages({
+  posts,
+  siteName,
+  siteUrl,
+  outDir,
+}: {
+  posts: { slug: string; title: string }[]
+  siteName: string
+  siteUrl: string
+  outDir: string
+}): Promise<number> {
   const ogDir = join(outDir, 'og')
   await mkdir(ogDir, { recursive: true })
 

@@ -1,10 +1,11 @@
 import { readdir, readFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import matter from 'gray-matter'
 import MarkdownIt from 'markdown-it'
 import anchor from 'markdown-it-anchor'
 import { createHighlighter, type Highlighter } from 'shiki'
 import type { ModuleNode, Plugin, ViteDevServer } from 'vite'
+import { normalizeFrontmatter } from './shared/frontmatter.ts'
 import type { Post, Resume } from './src/data/types'
 
 const VIRTUAL_ID = 'virtual:content'
@@ -83,37 +84,23 @@ interface ParsedPost extends Post {
   draft: boolean
 }
 
-interface Frontmatter {
-  title?: string
-  date?: string | Date
-  tags?: string[]
-  description?: string
-  draft?: boolean
-}
-
-function toIsoDate(value: unknown): string {
-  if (!value) return ''
-  const date = value instanceof Date ? value : new Date(String(value))
-  return Number.isNaN(date.getTime()) ? String(value) : date.toISOString().slice(0, 10)
-}
-
 function slugFromFile(file: string): string {
   return file.replace(/\.md$/, '')
 }
 
 function parsePost(file: string, raw: string): ParsedPost {
   const { data, content } = matter(raw)
-  const frontmatter = data as Frontmatter
   const slug = slugFromFile(file)
+  const frontmatter = normalizeFrontmatter(data as Record<string, unknown>, slug)
 
   return {
     slug,
-    title: frontmatter.title ?? slug,
-    date: toIsoDate(frontmatter.date),
-    tags: frontmatter.tags ?? [],
-    description: frontmatter.description ?? '',
+    title: frontmatter.title,
+    date: frontmatter.date,
+    tags: frontmatter.tags,
+    description: frontmatter.description,
     html: md.render(content),
-    draft: frontmatter.draft === true,
+    draft: frontmatter.draft,
   }
 }
 
@@ -129,8 +116,9 @@ async function readContent(root: string): Promise<{ resume: Resume; posts: Post[
   const contentDir = join(root, 'content')
   const postsDir = join(contentDir, 'posts')
 
+  let resumeRaw: string
   try {
-    await readFile(join(contentDir, 'resume.json'), 'utf-8')
+    resumeRaw = await readFile(join(contentDir, 'resume.json'), 'utf-8')
   } catch {
     throw new Error(
       `未找到 ${join(contentDir, 'resume.json')}。\n` +
@@ -140,7 +128,6 @@ async function readContent(root: string): Promise<{ resume: Resume; posts: Post[
 
   await ensureHighlighter()
 
-  const resumeRaw = await readFile(join(contentDir, 'resume.json'), 'utf-8')
   const resume = JSON.parse(resumeRaw) as Resume
 
   const files = (await readdir(postsDir)).filter((file) => file.endsWith('.md'))
@@ -180,7 +167,8 @@ export default function contentPlugin(): Plugin {
   }
 
   function isContentFile(file: string): boolean {
-    return resolve(file).startsWith(resolve(root, 'content'))
+    const rel = relative(resolve(root, 'content'), resolve(file))
+    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
   }
 
   async function handleContentChange(server: ViteDevServer): Promise<void> {

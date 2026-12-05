@@ -18,5 +18,13 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "shared", "vite.config.ts", "uno.config.ts", "vite-plugin-content.ts"]
+  "include": [
+    "src",
+    "shared",
+    "scripts",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "uno.config.ts",
+    "vite-plugin-content.ts"
+  ]
 }
