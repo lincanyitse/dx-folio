@@ -2,14 +2,13 @@ import { ViteReactSSG } from 'vite-react-ssg'
 import '@unocss/reset/tailwind.css'
 import 'virtual:uno.css'
 import './markdown.css'
-import { routes, createLoaders } from './router'
+import { routes, createLoaders, apiLoaderById } from './router'
 import { apiSource } from './data/apiSource'
 
 const USE_API = import.meta.env.VITE_DATA_SOURCE === 'api'
 
 interface RouteLike {
-  index?: boolean
-  path?: string
+  id?: string
   loader?: unknown
   children?: RouteLike[]
 }
@@ -21,23 +20,20 @@ export const createRoot = ViteReactSSG({ routes }, ({ router, isClient }) => {
   if (!isClient || !USE_API || !router) return
 
   const loaders = createLoaders(apiSource)
-  const loaderByPath: Record<string, unknown> = {
-    blog: loaders.posts,
-    'blog/:slug': loaders.post,
-    tags: loaders.tags,
-    'tags/:tag': loaders.tagPosts,
-  }
 
   const patch = (records: RouteLike[]) => {
     for (const record of records) {
-      if (record.index) record.loader = loaders.home
-      else if (record.path && loaderByPath[record.path]) {
-        record.loader = loaderByPath[record.path]
-      }
+      const loader = apiLoaderById(record.id, loaders)
+      if (loader) record.loader = loader
       if (Array.isArray(record.children)) patch(record.children)
     }
   }
   patch(router.routes as unknown as RouteLike[])
 
-  router.revalidate()
+  // 这个回调发生在 hydrate 之前。立刻 revalidate 时，本地接口可能在
+  // RouterProvider 订阅路由状态之前就返回，那次更新没人接收，页面会停在构建期数据。
+  // 推迟到下一帧，等订阅建立后再拉远程数据。
+  requestAnimationFrame(() => {
+    router.revalidate()
+  })
 })

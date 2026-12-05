@@ -1,3 +1,4 @@
+import { mergeSiteConfig, resolveSiteConfig, type SiteConfig } from '../../shared/site.ts'
 import type { ContentSource, Post, PostSummary, Resume } from './types'
 
 // 后端接口约定：GET /resume、GET /posts、GET /posts/:slug
@@ -41,7 +42,36 @@ async function requireData<T>(path: string): Promise<T> {
   return data
 }
 
+function isSiteConfigPatch(value: unknown): value is Partial<SiteConfig> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return (['siteName', 'siteDescription', 'footerText'] as const).every(
+    (key) => record[key] === undefined || typeof record[key] === 'string',
+  )
+}
+
 export const apiSource: ContentSource = {
+  async getSiteConfig(): Promise<SiteConfig> {
+    const base = resolveSiteConfig(import.meta.env)
+    if (!BASE_URL) return base
+
+    try {
+      const response = await fetch(endpoint('/site'), { headers: { Accept: 'application/json' } })
+      if (!response.ok) return base
+      const data: unknown = await response.json()
+      if (!isSiteConfigPatch(data)) {
+        console.warn('[duxi-folio] /site 返回的字段类型不正确，已回退到环境变量')
+        return base
+      }
+      return mergeSiteConfig(base, data)
+    } catch (error) {
+      console.warn(
+        `[duxi-folio] /site 不可用，已回退到环境变量：${error instanceof Error ? error.message : String(error)}`,
+      )
+      return base
+    }
+  },
+
   async getResume(): Promise<Resume> {
     return requireData<Resume>('/resume')
   },

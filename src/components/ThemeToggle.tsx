@@ -12,6 +12,9 @@ export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>('light')
 
   useEffect(() => {
+    // 主题 class 由 index.html 在首屏写入。初始 state 固定为 light，与 SSG 输出一致，
+    // 挂载后再同步，避免在构建期访问 document，也避免 hydration 不一致。
+    // oxlint-disable-next-line react/set-state-in-effect
     setTheme(readTheme())
 
     // 用户没有手动选择过时，跟随系统主题变化

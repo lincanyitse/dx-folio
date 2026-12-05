@@ -1,11 +1,16 @@
 import { posts, resume } from 'virtual:content'
-import type { ContentSource, Post, PostSummary, Resume } from './types'
+import { resolveSiteConfig } from '../../shared/site.ts'
+import type { ContentSource, Post, PostSummary, Resume, SiteConfig } from './types'
 
 function toSummary({ html: _html, ...summary }: Post): PostSummary {
   return summary
 }
 
 export const localSource: ContentSource = {
+  async getSiteConfig(): Promise<SiteConfig> {
+    return resolveSiteConfig(import.meta.env)
+  },
+
   async getResume(): Promise<Resume> {
     return resume
   },

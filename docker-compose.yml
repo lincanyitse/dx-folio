@@ -6,6 +6,9 @@ services:
         # 线上必须改成真实域名，否则 sitemap / og:image 会指向 localhost
         VITE_SITE_URL: ${VITE_SITE_URL:-http://localhost:8080}
         VITE_DATA_SOURCE: ${VITE_DATA_SOURCE:-local}
+        VITE_SITE_NAME: ${VITE_SITE_NAME:-}
+        VITE_SITE_DESCRIPTION: ${VITE_SITE_DESCRIPTION:-}
+        VITE_FOOTER_TEXT: ${VITE_FOOTER_TEXT:-}
     image: duxi-folio:local
     container_name: duxi-folio
     ports:

@@ -1,5 +1,9 @@
 import { Link, Outlet } from 'react-router-dom'
+import { formatFooter } from '../../shared/site.ts'
+import { useSiteConfig } from '../router/useSiteConfig'
 import { ThemeToggle } from './ThemeToggle'
+
+const YEAR = new Date().getFullYear()
 
 const navItems = [
   { to: '/', label: '首页' },
@@ -9,6 +13,8 @@ const navItems = [
 ]
 
 export function Layout() {
+  const site = useSiteConfig()
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-neutral-800 dark:bg-[#0f0f10] dark:text-neutral-300">
       <header className="border-b border-neutral-200 dark:border-neutral-800">
@@ -17,7 +23,7 @@ export function Layout() {
             to="/"
             className="font-bold tracking-tight text-lg no-underline text-neutral-900 dark:text-neutral-100"
           >
-            独阋 Folio
+            {site.siteName}
           </Link>
           <div className="flex items-center gap-5">
             <nav className="flex gap-5 text-sm">
@@ -41,7 +47,7 @@ export function Layout() {
       </main>
 
       <footer className="border-t border-neutral-200 dark:border-neutral-800 text-center text-sm text-neutral-500 dark:text-neutral-400 py-6">
-        © {new Date().getFullYear()} 独阋 Folio
+        {formatFooter(site.footerText, YEAR)}
       </footer>
     </div>
   )

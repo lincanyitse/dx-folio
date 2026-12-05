@@ -1,3 +1,8 @@
+import type { SiteConfig } from '../../shared/site.ts'
+
+export type { SiteConfig } from '../../shared/site.ts'
+export type { TagCount } from '../../shared/tag.ts'
+
 export interface Experience {
   company: string
   role: string
@@ -36,14 +41,8 @@ export interface Post extends PostSummary {
 }
 
 export interface ContentSource {
+  getSiteConfig(): Promise<SiteConfig>
   getResume(): Promise<Resume>
   getPosts(): Promise<PostSummary[]>
   getPostBySlug(slug: string): Promise<Post | null>
-}
-
-/** 标签聚合结果，用于标签云。 */
-export interface TagCount {
-  tag: string
-  slug: string
-  count: number
 }

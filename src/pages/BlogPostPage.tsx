@@ -1,10 +1,13 @@
 import { Link, useLoaderData } from 'react-router-dom'
+import { normalizeSiteUrl } from '../../shared/site.ts'
 import type { Post, PostSummary } from '../data/types'
+import { PageTitle } from '../components/PageTitle'
 import { SeoHead } from '../components/SeoHead'
 import { TableOfContents } from '../components/TableOfContents'
+import { TagChip } from '../components/TagChip'
 import { extractToc } from '../lib/extractToc'
 
-const SITE_URL = (import.meta.env.VITE_SITE_URL || 'http://localhost:5173').replace(/\/+$/, '')
+const SITE_URL = normalizeSiteUrl(import.meta.env.VITE_SITE_URL)
 
 interface PostLoaderData {
   post: Post | null
@@ -19,10 +22,8 @@ export function BlogPostPage() {
   if (!post) {
     return (
       <div>
-        <SeoHead title="文章不存在 · 独阋 Folio" />
-        <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 mb-3">
-          文章不存在
-        </h1>
+        <SeoHead title="文章不存在" />
+        <PageTitle className="mb-3">文章不存在</PageTitle>
         <Link to="/blog" className="text-blue-600 dark:text-blue-400 hover:underline">
           ← 返回博客列表
         </Link>
@@ -35,9 +36,10 @@ export function BlogPostPage() {
   return (
     <article>
       <SeoHead
-        title={`${post.title} · 独阋 Folio`}
+        title={post.title}
         description={post.description}
         ogImage={`/og/${post.slug}.png`}
+        type="article"
         jsonLd={{
           '@context': 'https://schema.org',
           '@type': 'Article',
@@ -57,19 +59,12 @@ export function BlogPostPage() {
       />
 
       <header className="mb-6">
-        <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 mb-2">
-          {post.title}
-        </h1>
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">{post.date}</p>
+        <PageTitle className="mb-2">{post.title}</PageTitle>
+        <p className="text-sm text-muted">{post.date}</p>
         {post.tags.length > 0 && (
           <div className="flex flex-wrap gap-2 mt-2">
             {post.tags.map((tag) => (
-              <span
-                key={tag}
-                className="text-xs px-2 py-0.5 rounded bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300"
-              >
-                {tag}
-              </span>
+              <TagChip key={tag} tag={tag} />
             ))}
           </div>
         )}
@@ -112,12 +107,10 @@ function PostNavCard({
   return (
     <Link
       to={`/blog/${post.slug}`}
-      className={`block rounded border border-neutral-200 dark:border-neutral-800 px-4 py-3 no-underline hover:border-neutral-400 dark:hover:border-neutral-600 transition-colors ${align}`}
+      className={`block rounded border border-line px-4 py-3 no-underline hover:border-neutral-400 dark:hover:border-neutral-600 transition-colors ${align}`}
     >
-      <span className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">{label}</span>
-      <span className="block text-sm font-medium text-neutral-900 dark:text-neutral-100">
-        {post.title}
-      </span>
+      <span className="block text-xs text-muted mb-1">{label}</span>
+      <span className="block text-sm font-medium text-strong">{post.title}</span>
     </Link>
   )
 }

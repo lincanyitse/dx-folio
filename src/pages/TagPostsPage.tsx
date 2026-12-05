@@ -1,5 +1,6 @@
 import { Link, useLoaderData } from 'react-router-dom'
 import type { PostSummary } from '../data/types'
+import { PageTitle } from '../components/PageTitle'
 import { SeoHead } from '../components/SeoHead'
 import { PostList } from '../components/PostList'
 
@@ -14,7 +15,7 @@ export function TagPostsPage() {
   return (
     <div>
       <SeoHead
-        title={`标签：${tag} · 独阋 Folio`}
+        title={`标签：${tag}`}
         description={`标签「${tag}」下的全部文章。`}
         ogImage="/og/default.png"
       />
@@ -24,9 +25,7 @@ export function TagPostsPage() {
           ← 全部标签
         </Link>
       </p>
-      <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 mb-6">
-        标签：{tag}
-      </h1>
+      <PageTitle>标签：{tag}</PageTitle>
 
       <PostList posts={posts} emptyText="该标签下还没有文章。" />
     </div>

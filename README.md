@@ -24,7 +24,7 @@ content/*.md  ──►  Vite 插件（构建期解析）  ──►  virtual:co
 ## 特性
 
 - **内容与渲染分离** — 简历存 JSON、文章存 Markdown，改内容不需要碰组件代码。
-- **统一数据源接口** — `ContentSource` 抽象出 `getResume` / `getPosts` / `getPostBySlug`，通过环境变量切换实现。
+- **统一数据源接口** — `ContentSource` 抽象出 `getSiteConfig` / `getResume` / `getPosts` / `getPostBySlug`，通过环境变量切换实现。
 - **构建期解析** — Markdown 由 Vite 插件在构建时解析为虚拟模块，`gray-matter` / `markdown-it` / `shiki` 全部留在 Node 侧，不进入客户端 bundle。
 - **静态化 SEO** — 每个路由预渲染为静态 HTML；`<title>`、description、JSON-LD、OpenGraph 图片全部写进产物。
 - **草稿过滤** — frontmatter 中 `draft: true` 的文章不出现在列表，直链也不可访问。
@@ -82,6 +82,9 @@ npm run preview   # serve dist
 | `npm run preview` | 用 `serve dist` 预览构建产物 |
 | `npm run type-check` | `tsc --noEmit` 类型检查 |
 | `npm run lint` | oxlint 静态检查 |
+| `npm run format` | Prettier 格式化仓库 |
+| `npm run format:check` | 检查格式，不写文件 |
+| `npm test` | Vitest 单测（标签、站点配置、frontmatter、目录提取） |
 
 ## 目录结构
 
@@ -95,28 +98,36 @@ duxi-folio/
 │   └── posts/
 │       ├── hello-world.md
 │       └── draft-example.md  # draft: true，用于验证过滤
-├── shared/
-│   └── tag-slugs.json        # 标签 → URL slug 映射（前端与构建脚本共用）
+├── shared/                   # 前端、Vite 插件、构建脚本共用的 TypeScript 模块
+│   ├── tag.ts                # tagSlug / collectTags
+│   ├── tag-slugs.json        # 标签 → URL slug 映射
+│   ├── frontmatter.ts        # 日期与 frontmatter 校验
+│   ├── site.ts               # 站点配置的默认值、环境变量与合并
+│   └── theme-boot.ts         # 首屏主题脚本（index.html 与 404.html 共用）
 ├── scripts/
-│   ├── generate-static-files.mjs  # sitemap / robots / feed / 404
-│   └── og.mjs                     # OpenGraph 图片生成
+│   ├── generate-static-files.ts  # sitemap / robots / feed / 404
+│   ├── og.ts                     # OpenGraph 图片生成
+│   └── run-vitest.mjs            # 在 Windows 上以真实路径启动 Vitest
 ├── src/
 │   ├── components/
 │   │   ├── ErrorPage.tsx          # 根路由 errorElement
 │   │   ├── Layout.tsx             # Header / Outlet / Footer / 主题切换
+│   │   ├── PageTitle.tsx          # 页面标题
 │   │   ├── PostList.tsx           # 文章列表
 │   │   ├── SeoHead.tsx            # title / description / JSON-LD / OG
 │   │   ├── TableOfContents.tsx    # 文章目录
+│   │   ├── TagChip.tsx            # 标签胶囊
 │   │   └── ThemeToggle.tsx
 │   ├── data/
 │   │   ├── types.ts               # Resume / Post / PostSummary / ContentSource
 │   │   ├── localSource.ts         # 读取 virtual:content
 │   │   ├── apiSource.ts           # 远程 API 实现
-│   │   ├── tagSlug.ts             # 标签 slug 规则
 │   │   └── index.ts               # 按环境变量选择并导出 dataSource
 │   ├── lib/extractToc.ts          # 从 HTML 提取 h2/h3
 │   ├── pages/                     # 7 个页面组件（数据经 useLoaderData）
-│   ├── router/index.tsx           # routes + loader / getStaticPaths
+│   ├── router/
+│   │   ├── index.tsx              # routes + loader / getStaticPaths
+│   │   └── useSiteConfig.ts       # 读取根路由上的站点配置
 │   ├── main.tsx                   # 入口：ViteReactSSG({ routes })
 │   ├── markdown.css               # Markdown 正文排版（含暗色适配）
 │   └── env.d.ts                   # ImportMetaEnv 与 virtual:content 类型
@@ -124,14 +135,16 @@ duxi-folio/
 ├── docker/
 │   └── nginx.conf            # 静态托管配置（目录解析、404、缓存、gzip）
 ├── .github/workflows/
-│   ├── ci.yml                # 类型检查、构建、产物校验、GHCR 推送
+│   ├── ci.yml                # lint、格式、测试、类型检查、构建、产物校验、GHCR 推送
 │   └── release.yml           # 打 tag 时创建 Release 并附带 tar 产物
 ├── Dockerfile                # 多阶段构建：node 构建 → nginx 托管
 ├── docker-compose.yml
 ├── .dockerignore
 ├── uno.config.ts
 ├── vite.config.ts
+├── vitest.config.ts
 ├── tsconfig.json
+├── .prettierrc.json
 ├── vercel.json
 ├── netlify.toml
 └── package.json
@@ -214,10 +227,11 @@ VITE_DATA_SOURCE=api
 VITE_API_BASE_URL=https://your-api.example.com
 ```
 
-后端需提供三个端点，返回结构与 `src/data/types.ts` 一致：
+后端需提供这些端点，返回结构与 `src/data/types.ts`、`shared/site.ts` 一致：
 
 | 方法 | 路径 | 返回 |
 | --- | --- | --- |
+| GET | `/site` | `Partial<SiteConfig>`，可省略；失败时页面继续使用环境变量 |
 | GET | `/resume` | `Resume` |
 | GET | `/posts` | `PostSummary[]` |
 | GET | `/posts/:slug` | `Post`，不存在时返回 404 |
@@ -225,8 +239,26 @@ VITE_API_BASE_URL=https://your-api.example.com
 注意三点：
 
 1. **构建期始终使用本地内容**。SSG 预渲染在 Node 中执行、没有 `window`，`dataSource` 会强制走 `localSource`，保证 `npm run build` 不依赖外部 API。
-2. **客户端 hydration 后会切换到 API**。`vite-react-ssg` 默认把路由 loader 替换成「读取构建期快照」的版本，所以 `src/main.tsx` 在 API 模式下会把 loader 换回真实数据源并触发一次 `revalidate()`。
-3. **接口失败不会白屏**。根路由的 `errorElement`（`ErrorPage`）会接管，展示错误详情与返回首页的入口。
+2. **客户端 hydration 后会切换到 API**。`vite-react-ssg` 默认把路由 loader 替换成「读取构建期快照」的版本，所以 `src/main.tsx` 在 API 模式下会按路由 `id` 把 loader 换回真实数据源，并在下一帧触发一次 `revalidate()`。
+3. **简历或文章接口失败时不会白屏**。根路由的 `errorElement`（`ErrorPage`）会接管，展示错误详情与返回首页的入口。`GET /site` 例外：失败时静默回退，不进入错误页。
+
+## 站点配置
+
+站名、简介和页脚来自 `SiteConfig`，不写死在组件里。
+
+| 字段 | 环境变量 | 默认值 |
+| --- | --- | --- |
+| `siteName` | `VITE_SITE_NAME` | `独阋 Folio` |
+| `siteDescription` | `VITE_SITE_DESCRIPTION` | `个人简历与技术博客` |
+| `footerText` | `VITE_FOOTER_TEXT` | `© {year} 独阋 Folio` |
+
+`footerText` 里的 `{year}` 会替换成当前年份。空字符串视为未设置。
+
+优先级：代码默认值 < 环境变量 < 远程接口。远程接口只在 `VITE_DATA_SOURCE=api` 时生效，`GET /site` 返回要覆盖的字段即可。
+
+local 模式直接使用「默认值 + 环境变量」。api 模式在此基础上再合并 `/site`。根路由 loader 把结果交给布局、页头和各页面；构建脚本用同一套环境变量生成 RSS、404 和 OpenGraph 图。
+
+构建期与运行时不一样。静态 HTML、RSS、OG 图、`404.html` 在构建时只能看到环境变量。api 模式下，远程配置在 hydration 之后更新页头和页脚，**配置在加载后生效**。这和现有 api 模式的内容切换一样，没有骨架屏或过渡动画。
 
 ## 写内容
 
@@ -259,7 +291,7 @@ draft: false
 - **sitemap / robots** — 包含首页、博客列表、全部文章、标签页、关于页；草稿自动排除。
 - **RSS 2.0** — `dist/feed.xml` 含 `content:encoded` 全文，每页 `<head>` 注入 `<link rel="alternate" type="application/rss+xml">`。
 - **OpenGraph** — 构建期为每篇文章生成 1200×630 PNG（深色极简风格），输出 `og:image` 与 `twitter:card`；单张失败只记 warn，不阻断构建。
-- **站点域名** — 通过 `VITE_SITE_URL` 配置，未配置时回退 `http://localhost:5173`。生成脚本依次读取 shell 环境变量、`.env.local`、`.env.production`、`.env`。
+- **站点域名** — 通过 `VITE_SITE_URL` 配置，未配置时回退 `http://localhost:5173`。生成脚本用 Vite `loadEnv` 读取 `.env*`，shell 里的 `VITE_*` 覆盖文件中的值。RSS 标题和描述、404 标题、OG 图上的站名都来自站点配置。
 
 ## 部署
 
@@ -304,7 +336,9 @@ draft: false
 ```bash
 # 构建（VITE_SITE_URL 必须在构建期注入，它会写进 sitemap / feed / og:image）
 docker build -t duxi-folio:local \
-  --build-arg VITE_SITE_URL=https://your-domain.com .
+  --build-arg VITE_SITE_URL=https://your-domain.com \
+  --build-arg VITE_SITE_NAME='独阋 Folio' \
+  --build-arg VITE_FOOTER_TEXT='© {year} 独阋 Folio' .
 
 # 运行
 docker run -d --name duxi-folio -p 8080:80 --restart unless-stopped duxi-folio:local
@@ -347,7 +381,7 @@ docker build \
 
 ### `ci.yml` — 每次 push / PR
 
-1. `npm ci` → `npm run type-check` → `npm run build`
+1. `npm ci` → `npm run lint` → `npm run format:check` → `npm test` → `npm run type-check` → `npm run build`
 2. 校验关键产物（`index.html`、`blog/`、`about/`、`tags/`、`404.html`、`sitemap.xml`、`robots.txt`、`feed.xml`）
 3. 扫描个人敏感信息（`content/` 被忽略，仓库中任何位置出现手机号/邮箱都会让 CI 失败）
 4. 上传 `dist` 为 artifact（保留 14 天）
@@ -409,7 +443,7 @@ docker run -d -p 8080:80 ghcr.io/<owner>/<repo>:<tag>
 
 - `dev` 走客户端渲染（CSR）；SSG 只作用于 `build`。这是为了保留简单的 HMR。
 - 部分托管平台需要额外配置才能对深层路径返回 `404.html`；未配置时可能回退到根 `index.html`。
-- `VITE_DATA_SOURCE=api` 时，静态 HTML 仍是构建期的本地内容；接口数据在 hydration 后接管，因此首屏可能与最终内容不同。
+- `VITE_DATA_SOURCE=api` 时，静态 HTML 仍是构建期的本地内容；接口数据在 hydration 后接管，因此首屏可能与最终内容不同。站点配置同样如此：页头和页脚先显示环境变量（或默认值），`GET /site` 成功后再更新。接口失败时保持构建期的值，不会变成错误页。
 - 动态路由依赖 `getStaticPaths`，新增文章或标签后需重新构建才会生成对应静态页。
 
 ## License

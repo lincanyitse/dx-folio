@@ -2,8 +2,8 @@ import type { RouteRecord } from 'vite-react-ssg'
 import { Layout } from '../components/Layout'
 import { ErrorPage } from '../components/ErrorPage'
 import { dataSource } from '../data'
-import type { ContentSource, PostSummary, TagCount } from '../data/types'
-import { tagSlug } from '../data/tagSlug'
+import type { ContentSource } from '../data/types'
+import { collectTags } from '../../shared/tag.ts'
 import { HomePage } from '../pages/HomePage'
 import { BlogListPage } from '../pages/BlogListPage'
 import { BlogPostPage } from '../pages/BlogPostPage'
@@ -12,21 +12,12 @@ import { TagPostsPage } from '../pages/TagPostsPage'
 import { AboutPage } from '../pages/AboutPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 
-export function collectTags(posts: PostSummary[]): TagCount[] {
-  const counts = new Map<string, number>()
-  for (const post of posts) {
-    for (const tag of post.tags) {
-      counts.set(tag, (counts.get(tag) ?? 0) + 1)
-    }
-  }
-  return [...counts]
-    .map(([tag, count]) => ({ tag, slug: tagSlug(tag), count }))
-    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
-}
+export { collectTags }
 
 /** 路由的 loader 定义集中在这里，便于 api 模式下替换掉 SSG 的静态 loader。 */
 export function createLoaders(source: ContentSource) {
   return {
+    site: () => source.getSiteConfig(),
     home: () => source.getResume(),
     posts: () => source.getPosts(),
     post: async ({ params }: { params: Record<string, string | undefined> }) => {
@@ -58,14 +49,34 @@ export function createLoaders(source: ContentSource) {
 
 const loaders = createLoaders(dataSource)
 
+/** api 模式下按路由 id 换回真实 loader。id 必须与下面的 routes 一致。 */
+export function apiLoaderById(
+  id: string | undefined,
+  sourceLoaders: ReturnType<typeof createLoaders>,
+): unknown {
+  if (!id) return undefined
+  const map: Record<string, unknown> = {
+    root: sourceLoaders.site,
+    home: sourceLoaders.home,
+    blog: sourceLoaders.posts,
+    post: sourceLoaders.post,
+    tags: sourceLoaders.tags,
+    tagPosts: sourceLoaders.tagPosts,
+  }
+  return map[id]
+}
+
 export const routes: RouteRecord[] = [
   {
+    id: 'root',
     element: <Layout />,
     errorElement: <ErrorPage />,
+    loader: loaders.site,
     children: [
-      { index: true, element: <HomePage />, loader: loaders.home },
-      { path: 'blog', element: <BlogListPage />, loader: loaders.posts },
+      { id: 'home', index: true, element: <HomePage />, loader: loaders.home },
+      { id: 'blog', path: 'blog', element: <BlogListPage />, loader: loaders.posts },
       {
+        id: 'post',
         path: 'blog/:slug',
         element: <BlogPostPage />,
         loader: loaders.post,
@@ -74,8 +85,9 @@ export const routes: RouteRecord[] = [
           return posts.map((post) => `blog/${post.slug}`)
         },
       },
-      { path: 'tags', element: <TagsPage />, loader: loaders.tags },
+      { id: 'tags', path: 'tags', element: <TagsPage />, loader: loaders.tags },
       {
+        id: 'tagPosts',
         path: 'tags/:tag',
         element: <TagPostsPage />,
         loader: loaders.tagPosts,
