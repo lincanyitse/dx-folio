@@ -14,6 +14,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "preview": "serve dist",
+    "mock-api": "tsx scripts/mock-api.ts",
+    "new": "tsx scripts/new-post.ts",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {

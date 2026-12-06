@@ -80,6 +80,8 @@ npm run preview   # serve dist
 | `npm run dev` | 启动开发服务器（CSR，带 HMR） |
 | `npm run build` | 类型检查 → SSG 构建 → 生成静态附属文件 |
 | `npm run preview` | 用 `serve dist` 预览构建产物 |
+| `npm run mock-api` | 启动本地 Mock API 服务器（端口 3001） |
+| `npm run new` | 交互式创建新文章草稿 |
 | `npm run type-check` | `tsc --noEmit` 类型检查 |
 | `npm run lint` | oxlint 静态检查 |
 | `npm run format` | Prettier 格式化仓库 |
@@ -106,6 +108,9 @@ duxi-folio/
 │   └── theme-boot.ts         # 首屏主题脚本（index.html 与 404.html 共用）
 ├── scripts/
 │   ├── generate-static-files.ts  # sitemap / robots / feed / 404
+│   ├── mock-api.ts               # 本地 Mock API 服务器
+│   ├── new-post.ts               # 交互式文章脚手架
+│   ├── new-post.sh               # curl 下载版脚手架（功能子集）
 │   └── og.ts                     # OpenGraph 图片生成
 ├── src/
 │   ├── components/
@@ -242,6 +247,160 @@ VITE_API_BASE_URL=https://your-api.example.com
 1. **构建期始终使用本地内容**。SSG 预渲染在 Node 中执行、没有 `window`，`dataSource` 会强制走 `localSource`，保证 `npm run build` 不依赖外部 API。
 2. **客户端 hydration 后会切换到 API**。`vite-react-ssg` 默认把路由 loader 替换成「读取构建期快照」的版本，所以 `src/main.tsx` 在 API 模式下会按路由 `id` 把 loader 换回真实数据源，并在下一帧触发一次 `revalidate()`。
 3. **简历或文章接口失败时不会白屏**。根路由的 `errorElement`（`ErrorPage`）会接管，展示错误详情与返回首页的入口。`GET /site` 例外：失败时静默回退，不进入错误页。
+
+### API 契约
+
+#### 端点
+
+| 方法 | 路径 | 返回 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/site` | `Partial<SiteConfig>` | 可选，覆盖环境变量；失败时前端静默回退 |
+| GET | `/resume` | `Resume` | 简历 |
+| GET | `/posts` | `PostSummary[]` | 文章列表（不含 html） |
+| GET | `/posts/:slug` | `Post` | 文章详情，含 html；不存在返回 404 |
+
+#### TypeScript 类型
+
+```ts
+// shared/site.ts
+interface SiteConfig {
+  siteName: string
+  siteDescription: string
+  footerText: string  // 支持 {year} 占位符
+}
+
+// src/data/types.ts
+interface Resume {
+  name: string
+  title: string
+  summary: string
+  skills: string[]
+  experience: Array<{ company: string; role: string; period: string; description: string }>
+  projects: Array<{ name: string; description: string; link: string }>
+  contacts: Record<string, string>
+}
+
+interface PostSummary {
+  slug: string
+  title: string
+  date: string        // YYYY-MM-DD
+  tags: string[]
+  description: string
+}
+
+interface Post extends PostSummary {
+  html: string        // 渲染后的 HTML
+}
+```
+
+#### curl 示例
+
+```bash
+curl https://api.example.com/site
+curl https://api.example.com/resume
+curl https://api.example.com/posts
+curl https://api.example.com/posts/hello-world
+```
+
+#### 响应示例
+
+`GET /posts`：
+
+```json
+[
+  {
+    "slug": "hello-world",
+    "title": "Hello World",
+    "date": "2026-01-15",
+    "tags": ["随笔", "工程"],
+    "description": "第一篇文章"
+  }
+]
+```
+
+`GET /posts/hello-world`：
+
+```json
+{
+  "slug": "hello-world",
+  "title": "Hello World",
+  "date": "2026-01-15",
+  "tags": ["随笔", "工程"],
+  "description": "第一篇文章",
+  "html": "<p>这里是正文。</p>\n<h2 id=\"为什么要重写\">为什么要重写</h2>\n..."
+}
+```
+
+#### 错误约定
+
+- **404**：文章不存在（`/posts/:slug`），其他端点不应返回 404
+- **500**：服务器错误，前端 `ErrorPage` 接管并展示错误详情
+- **字段类型错误**：前端静默回退（如 `/site` 返回非字符串字段时忽略该字段）
+- **CORS**：必须允许 `Access-Control-Allow-Origin: *` 或站点域名
+
+#### Mock 服务器
+
+本地验证 API 模式无需真实后端：
+
+```bash
+# 终端 1：启动 mock（返回 content.example 的数据）
+npm run mock-api
+
+# 终端 2：API 模式开发
+VITE_DATA_SOURCE=api VITE_API_BASE_URL=http://localhost:3001 npm run dev
+```
+
+> Mock 服务器仅用于数据结构联调，代码高亮等富文本渲染以构建期为准。
+
+## 内容创作
+
+### 脚手架
+
+新增文章无需手动创建文件和写 frontmatter：
+
+```bash
+npm run new
+```
+
+交互式提示：
+
+```
+标题：用 Java + WebFlux 重写 Lua 中间件
+标签（逗号分隔）：Java, 响应式编程, 物联网
+摘要：旧版 Lua 中间件绑定 Windows...
+Slug（留空自动生成）：rewrite-lua-middleware
+立即发布？(y/N)：n
+
+✓ 已创建 content/posts/rewrite-lua-middleware.md
+✓ 已登记标签映射：响应式编程 → reactive
+✓ 草稿模式，发布时把 draft: true 改为 false
+```
+
+- 英文标题自动生成 slug，中文标题建议手动输入英文 slug
+- 未登记的中文标签会提示输入映射，自动写入 `shared/tag-slugs.json`
+- 文件冲突时自动追加 `-2`、`-3`
+
+也可用 curl 下载简化版（功能子集，不自动登记标签映射）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lincanyitse/dx-folio/main/scripts/new-post.sh | bash
+```
+
+### 手动创建
+
+在 `content/posts/` 下新建 `.md` 文件，文件名即 URL slug：
+
+```markdown
+---
+title: 文章标题
+date: 2026-03-01
+tags: [工程, 随笔]
+description: 用于列表页与 meta description 的摘要。
+draft: false
+---
+
+正文使用 Markdown 编写。
+```
 
 ## 站点配置
 
