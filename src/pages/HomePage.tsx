@@ -8,11 +8,7 @@ export function HomePage() {
 
   return (
     <div>
-      <SeoHead
-        title={`${resume.name} · ${resume.title}`}
-        fullTitle
-        description={resume.summary}
-      />
+      <SeoHead title={`${resume.name} · ${resume.title}`} fullTitle description={resume.summary} />
 
       <section className="mb-10">
         <h1 className="text-3xl font-bold tracking-tight text-strong mb-2">{resume.name}</h1>

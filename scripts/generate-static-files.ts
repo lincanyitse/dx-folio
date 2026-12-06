@@ -227,7 +227,10 @@ async function main(): Promise<void> {
     siteUrl,
     outDir: DIST,
   }).catch((error: unknown) => {
-    console.warn('[og] 生成过程异常，跳过：', error instanceof Error ? error.message : String(error))
+    console.warn(
+      '[og] 生成过程异常，跳过：',
+      error instanceof Error ? error.message : String(error),
+    )
   })
 
   await Promise.all([

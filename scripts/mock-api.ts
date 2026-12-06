@@ -41,9 +41,7 @@ async function readPosts(): Promise<Post[]> {
       }
     }),
   )
-  return posts
-    .filter((p): p is Post => p !== null)
-    .sort((a, b) => b.date.localeCompare(a.date))
+  return posts.filter((p): p is Post => p !== null).sort((a, b) => b.date.localeCompare(a.date))
 }
 
 function toSummary(post: Post): Omit<Post, 'html'> {

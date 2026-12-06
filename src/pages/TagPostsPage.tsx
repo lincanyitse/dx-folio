@@ -14,10 +14,7 @@ export function TagPostsPage() {
 
   return (
     <div>
-      <SeoHead
-        title={`标签：${tag}`}
-        description={`标签「${tag}」下的全部文章。`}
-      />
+      <SeoHead title={`标签：${tag}`} description={`标签「${tag}」下的全部文章。`} />
 
       <p className="text-sm mb-2">
         <Link to="/tags" className="link-accent">
