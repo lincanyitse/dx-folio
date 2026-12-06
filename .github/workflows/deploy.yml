@@ -1,0 +1,137 @@
+name: Deploy to Aliyun ECS
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_type:
+        description: '内容来源：zip（GitHub Secret 注入）或 api（构建期从后端拉取）'
+        required: true
+        default: 'api'
+        type: choice
+        options:
+          - zip
+          - api
+      image_name:
+        description: '镜像名（不含 registry/namespace）'
+        required: false
+        default: 'duxi-folio'
+        type: string
+      acr_registry:
+        description: 'ACR 地址，如 registry.cn-hangzhou.aliyuncs.com；留空用 Secret ALIYUN_ACR_REGISTRY'
+        required: false
+        default: ''
+        type: string
+      acr_namespace:
+        description: 'ACR 命名空间；留空用 Secret ALIYUN_ACR_NAMESPACE'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
+  VITE_SITE_NAME: ${{ vars.VITE_SITE_NAME }}
+  VITE_SITE_DESCRIPTION: ${{ vars.VITE_SITE_DESCRIPTION }}
+  VITE_FOOTER_TEXT: ${{ vars.VITE_FOOTER_TEXT }}
+
+jobs:
+  deploy:
+    name: 构建并推送镜像
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 注入私密内容（zip 模式）
+        if: inputs.source_type == 'zip'
+        run: |
+          echo "${{ secrets.CONTENT_ZIP_BASE64 }}" | base64 -d > content.tar.gz
+          tar -xzf content.tar.gz
+          rm content.tar.gz
+          test -f content/resume.json || { echo "::error::content 结构不正确，缺少 resume.json"; exit 1; }
+          echo "已注入 $(find content -type f | wc -l) 个内容文件"
+
+      - name: 构建静态站点
+        run: npm run build
+        env:
+          # zip 模式读本地 content/；api 模式构建期从后端拉取
+          VITE_CONTENT_SOURCE: ${{ inputs.source_type == 'api' && 'remote' || 'local' }}
+          VITE_REMOTE_CONTENT_URL: ${{ secrets.VITE_REMOTE_CONTENT_URL }}
+          VITE_DATA_SOURCE: local
+
+      - name: 校验构建产物
+        run: |
+          test -f dist/index.html || { echo "::error::缺少 dist/index.html"; exit 1; }
+          test -f dist/404.html || { echo "::error::缺少 dist/404.html"; exit 1; }
+          echo "产物大小：$(du -sh dist | cut -f1)"
+
+      - name: 准备极简构建上下文
+        run: |
+          # 只把 dist 与 nginx 配置传给 Docker，避免上传整个仓库（含 node_modules）
+          mkdir -p /tmp/docker-context/docker
+          cp -r dist /tmp/docker-context/dist
+          cp Dockerfile.runtime /tmp/docker-context/
+          cp docker/nginx.conf /tmp/docker-context/docker/
+          du -sh /tmp/docker-context
+
+      - name: 解析 ACR 配置
+        id: acr
+        run: |
+          REG="${{ inputs.acr_registry }}"
+          NS="${{ inputs.acr_namespace }}"
+          IMG="${{ inputs.image_name }}"
+          [ -z "$REG" ] && REG="${{ secrets.ALIYUN_ACR_REGISTRY }}"
+          [ -z "$NS" ] && NS="${{ secrets.ALIYUN_ACR_NAMESPACE }}"
+          if [ -z "$REG" ] || [ -z "$NS" ]; then
+            echo "::error::ACR registry 或 namespace 未配置"
+            exit 1
+          fi
+          echo "registry=$REG" >> "$GITHUB_OUTPUT"
+          echo "image=$REG/$NS/$IMG" >> "$GITHUB_OUTPUT"
+          echo "resolved: $REG/$NS/$IMG"
+
+      - name: 登录阿里云 ACR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ steps.acr.outputs.registry }}
+          username: ${{ secrets.ALIYUN_ACR_USERNAME }}
+          password: ${{ secrets.ALIYUN_ACR_PASSWORD }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: 构建并推送 runtime 镜像
+        uses: docker/build-push-action@v7
+        with:
+          context: /tmp/docker-context
+          file: /tmp/docker-context/Dockerfile.runtime
+          push: true
+          tags: |
+            ${{ steps.acr.outputs.image }}:latest
+            ${{ steps.acr.outputs.image }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: 输出部署信息
+        run: |
+          cat <<EOF
+          ========================================
+          部署完成
+          镜像: ${{ steps.acr.outputs.image }}:latest
+          内容来源: ${{ inputs.source_type }}
+          ========================================
+
+          在 ECS 上执行：
+            docker login ${{ steps.acr.outputs.registry }}
+            docker pull ${{ steps.acr.outputs.image }}:latest
+            docker run -d --name duxi-folio -p 80:80 --restart unless-stopped \\
+              ${{ steps.acr.outputs.image }}:latest
+          EOF

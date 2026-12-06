@@ -82,6 +82,7 @@ npm run preview   # serve dist
 | `npm run preview` | 用 `serve dist` 预览构建产物 |
 | `npm run mock-api` | 启动本地 Mock API 服务器（端口 3001） |
 | `npm run new` | 交互式创建新文章草稿 |
+| `npm run pack-content` | 打包 `content/` 为 Base64，供 GitHub Secret 使用 |
 | `npm run type-check` | `tsc --noEmit` 类型检查 |
 | `npm run lint` | oxlint 静态检查 |
 | `npm run format` | Prettier 格式化仓库 |
@@ -111,6 +112,7 @@ duxi-folio/
 │   ├── mock-api.ts               # 本地 Mock API 服务器
 │   ├── new-post.ts               # 交互式文章脚手架
 │   ├── new-post.sh               # curl 下载版脚手架（功能子集）
+│   ├── pack-content.ts           # 打包 content 为 Base64（供 Secret）
 │   └── og.ts                     # OpenGraph 图片生成
 ├── src/
 │   ├── components/
@@ -141,9 +143,11 @@ duxi-folio/
 ├── docker/
 │   └── nginx.conf            # 静态托管配置（目录解析、404、缓存、gzip）
 ├── .github/workflows/
-│   ├── ci.yml                # lint、格式、测试、类型检查、构建、产物校验、GHCR 推送
+│   ├── ci.yml                # lint、格式、测试、类型检查、构建、产物校验
+│   ├── deploy.yml            # 手动触发：构建并推送阿里云 ACR 镜像
 │   └── release.yml           # 打 tag 时创建 Release 并附带 tar 产物
-├── Dockerfile                # 多阶段构建：node 构建 → nginx 托管
+├── Dockerfile                # 多阶段构建：node 构建 → nginx 托管（本地/自包含）
+├── Dockerfile.runtime        # 仅运行时：拷贝 dist 到 nginx（CI 部署用）
 ├── docker-compose.yml
 ├── .dockerignore
 ├── uno.config.ts
@@ -537,7 +541,7 @@ docker build \
 
 ## GitHub Actions
 
-仓库带两条工作流：
+仓库带三条工作流：
 
 ### `ci.yml` — 每次 push / PR
 
@@ -545,9 +549,12 @@ docker build \
 2. 校验关键产物（`index.html`、`blog/`、`about/`、`tags/`、`404.html`、`sitemap.xml`、`robots.txt`、`feed.xml`）
 3. 扫描个人敏感信息（`content/` 被忽略，仓库中任何位置出现手机号/邮箱都会让 CI 失败）
 4. 上传 `dist` 为 artifact（保留 14 天）
-5. 在 push 到 main 时构建 Docker 镜像并推送到 `ghcr.io/<owner>/<repo>`，同时导出 `duxi-folio-image.tar.gz`
 
-PR 触发时只跑校验，不推送镜像。
+**不构建镜像** —— 镜像构建与部署移至 `deploy.yml`，避免每次 push 消耗 Actions 分钟数。
+
+### `deploy.yml` — 手动触发，部署到阿里云 ECS
+
+`source_type` 选择 `zip` 或 `api`，详见上方「部署到阿里云 ECS」。
 
 ### `release.yml` — 打 tag 或手动触发
 
@@ -569,6 +576,81 @@ docker run -d -p 8080:80 ghcr.io/<owner>/<repo>:<tag>
 ```
 
 > **CI 构建的是示例内容**。仓库不含 `content/`，工作流会回退到 `content.example/`。要发布真实内容，请本地构建镜像（见上一节），或把内容接入 CI（私有子模块 / Secrets 注入）。
+
+## 部署到阿里云 ECS
+
+`deploy.yml` 手动触发，构建静态站点 → 打成 runtime 镜像 → 推送到阿里云 ACR。ECS 拉取运行。
+
+### 两种内容来源
+
+| `source_type` | 内容从哪来 | 适用场景 |
+| --- | --- | --- |
+| `zip` | GitHub Secret `CONTENT_ZIP_BASE64` 注入 | 内容在本地，仓库保持公开 |
+| `api` | 构建期从 `VITE_REMOTE_CONTENT_URL` 拉取 | 已有 Java 后端提供内容 |
+
+### 1. 准备内容包（仅 zip 模式）
+
+```bash
+npm run pack-content
+```
+
+输出 `content.tar.gz` 与 `content.tar.gz.b64`，终端会打印后续步骤。
+
+> 用 tar.gz 而非 zip：Windows 默认没有 `zip` 命令，`tar` 在 Git Bash / WSL / Linux / macOS 都可用。
+
+**限制**：GitHub Secret 上限 48KB，Base64 会膨胀约 33%，内容需小于约 36KB。超出时改用 `api` 模式。
+
+### 2. 配置 GitHub Secrets
+
+| Secret | 必需 | 说明 |
+| --- | --- | --- |
+| `ALIYUN_ACR_REGISTRY` | 是 | 如 `registry.cn-hangzhou.aliyuncs.com`（不带 `https://`） |
+| `ALIYUN_ACR_NAMESPACE` | 是 | ACR 命名空间 |
+| `ALIYUN_ACR_USERNAME` | 是 | ACR 用户名 |
+| `ALIYUN_ACR_PASSWORD` | 是 | ACR 密码 |
+| `CONTENT_ZIP_BASE64` | zip 模式 | `npm run pack-content` 的 Base64 输出 |
+| `VITE_REMOTE_CONTENT_URL` | api 模式 | 后端地址，需提供 `/resume` 与 `/raw-posts` |
+
+可选 Repository Variables：`VITE_SITE_URL`、`VITE_SITE_NAME`、`VITE_SITE_DESCRIPTION`、`VITE_FOOTER_TEXT`。
+
+> 要推送到第二个私有 ACR 仓库时，另建一组 `ALIYUN_ACR_PRIVATE_*` Secret，并在触发时用 `acr_registry` / `acr_namespace` 输入覆盖。
+
+### 3. 触发部署
+
+Actions → **Deploy to Aliyun ECS** → Run workflow：
+
+| 输入 | 说明 |
+| --- | --- |
+| `source_type` | `zip` 或 `api` |
+| `image_name` | 镜像名，默认 `duxi-folio` |
+| `acr_registry` | 留空用 Secret |
+| `acr_namespace` | 留空用 Secret |
+
+### 4. 在 ECS 上运行
+
+```bash
+# 私有 ACR 需先登录
+docker login registry.cn-hangzhou.aliyuncs.com
+
+docker pull registry.cn-hangzhou.aliyuncs.com/<namespace>/duxi-folio:latest
+docker run -d --name duxi-folio -p 80:80 --restart unless-stopped \
+  registry.cn-hangzhou.aliyuncs.com/<namespace>/duxi-folio:latest
+```
+
+### 5. 自动更新（Watchtower）
+
+```bash
+docker run -d --name watchtower \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  --restart unless-stopped \
+  containrrr/watchtower --interval 300 duxi-folio
+```
+
+Watchtower 每 5 分钟检查一次镜像更新，有新 `latest` 时自动重启容器。
+
+### 运行时镜像
+
+`Dockerfile.runtime` 不做构建，只把 `dist` 拷进 nginx。CI 中先用极简上下文（仅 `dist` + `nginx.conf`，约 700KB）传给 Docker，避免上传整个仓库。
 
 ## 上线检查清单
 

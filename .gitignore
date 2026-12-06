@@ -14,6 +14,10 @@ dist-ssr
 
 # 个人内容：真实简历与文章不进仓库，仓库只保留 content.example/ 种子
 /content/
+# pack-content 产物含真实内容，禁止提交
+content.tar.gz
+content.tar.gz.b64
+*.zip
 
 # Editor directories and files
 .vscode/*

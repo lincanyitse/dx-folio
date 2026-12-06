@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "preview": "serve dist",
     "mock-api": "tsx scripts/mock-api.ts",
+    "pack-content": "tsx scripts/pack-content.ts",
     "new": "tsx scripts/new-post.ts",
     "type-check": "tsc --noEmit"
   },
