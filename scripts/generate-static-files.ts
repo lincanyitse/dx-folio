@@ -53,25 +53,50 @@ function escapeXml(value: string): string {
 }
 
 async function readPosts(): Promise<FeedPost[]> {
-  const files = (await readdir(POSTS)).filter((file) => file.endsWith('.md'))
+  // 与 vite-plugin-content 保持一致：remote 模式下从后端拉原始 Markdown，保证 sitemap/feed 与页面一致
+  if ((process.env.VITE_CONTENT_SOURCE ?? 'local') === 'remote') {
+    const baseUrl = process.env.VITE_REMOTE_CONTENT_URL
+    if (!baseUrl) {
+      throw new Error(
+        '[static-files] VITE_CONTENT_SOURCE=remote 时必须设置 VITE_REMOTE_CONTENT_URL',
+      )
+    }
+    const base = baseUrl.replace(/\/+$/, '')
+    const res = await fetch(`${base}/raw-posts`)
+    if (!res.ok) {
+      throw new Error(`[static-files] 拉取 ${base}/raw-posts 失败：${res.status} ${res.statusText}`)
+    }
+    const rawPosts = (await res.json()) as { slug: string; rawMarkdown: string }[]
+    if (!Array.isArray(rawPosts)) {
+      throw new Error('[static-files] /raw-posts 返回值不是数组')
+    }
+    return toFeedPosts(rawPosts.map(({ slug, rawMarkdown }) => ({ slug, raw: rawMarkdown })))
+  }
 
-  const posts = await Promise.all(
-    files.map(async (file) => {
-      const raw = await readFile(join(POSTS, file), 'utf-8')
-      const { data, content } = matter(raw)
-      const slug = file.replace(/\.md$/, '')
-      const frontmatter = normalizeFrontmatter(data as Record<string, unknown>, slug)
-      if (frontmatter.draft) return null
-      return {
-        slug,
-        date: frontmatter.date,
-        title: frontmatter.title,
-        description: frontmatter.description,
-        tags: frontmatter.tags,
-        html: md.render(content),
-      }
-    }),
+  const files = (await readdir(POSTS)).filter((file) => file.endsWith('.md'))
+  const sources = await Promise.all(
+    files.map(async (file) => ({
+      slug: file.replace(/\.md$/, ''),
+      raw: await readFile(join(POSTS, file), 'utf-8'),
+    })),
   )
+  return toFeedPosts(sources)
+}
+
+function toFeedPosts(sources: { slug: string; raw: string }[]): FeedPost[] {
+  const posts = sources.map(({ slug, raw }) => {
+    const { data, content } = matter(raw)
+    const frontmatter = normalizeFrontmatter(data as Record<string, unknown>, slug)
+    if (frontmatter.draft) return null
+    return {
+      slug,
+      date: frontmatter.date,
+      title: frontmatter.title,
+      description: frontmatter.description,
+      tags: frontmatter.tags,
+      html: md.render(content),
+    }
+  })
 
   return posts
     .filter((post): post is FeedPost => post !== null)

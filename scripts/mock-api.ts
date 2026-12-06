@@ -49,6 +49,20 @@ function toSummary(post: Post): Omit<Post, 'html'> {
   return summary
 }
 
+/**
+ * 供 vite-plugin-content 的 remote 模式使用：返回原始 Markdown 全文（含 frontmatter），
+ * 由构建期自行解析渲染。与 /posts（已渲染 html）语义不同。
+ */
+async function readRawPosts(): Promise<{ slug: string; rawMarkdown: string }[]> {
+  const files = (await readdir(POSTS)).filter((f) => f.endsWith('.md'))
+  return Promise.all(
+    files.map(async (file) => ({
+      slug: file.replace(/\.md$/, ''),
+      rawMarkdown: await readFile(join(POSTS, file), 'utf-8'),
+    })),
+  )
+}
+
 function json(res: import('node:http').ServerResponse, status: number, data: unknown): void {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -88,6 +102,11 @@ const server = createServer(async (req, res) => {
     return
   }
 
+  if (path === '/raw-posts') {
+    json(res, 200, await readRawPosts())
+    return
+  }
+
   const postMatch = path.match(/^\/posts\/(.+)$/)
   if (postMatch) {
     const slug = decodeURIComponent(postMatch[1])
@@ -109,5 +128,6 @@ server.listen(PORT, () => {
   console.log('  GET /site')
   console.log('  GET /resume')
   console.log('  GET /posts')
+  console.log('  GET /raw-posts')
   console.log('  GET /posts/:slug')
 })

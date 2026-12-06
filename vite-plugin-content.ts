@@ -150,15 +150,85 @@ function toModuleSource(data: { resume: Resume; posts: Post[] }): string {
   ].join('\n')
 }
 
+/** 后端 /raw-posts 返回的每项：slug 与原始 Markdown 全文（含 frontmatter）。 */
+interface RemotePost {
+  slug: string
+  rawMarkdown: string
+}
+
+/**
+ * 从远程后端拉取内容并在构建期渲染。
+ * 任何一步失败都必须抛错阻断构建 —— 静默回退会产出空站点。
+ */
+async function readRemoteContent(baseUrl: string): Promise<{ resume: Resume; posts: Post[] }> {
+  const base = baseUrl.replace(/\/+$/, '')
+
+  const [resumeRes, postsRes] = await Promise.all([
+    fetch(`${base}/resume`),
+    fetch(`${base}/raw-posts`),
+  ])
+
+  if (!resumeRes.ok) {
+    throw new Error(
+      `[content] 拉取 ${base}/resume 失败：${resumeRes.status} ${resumeRes.statusText}`,
+    )
+  }
+  if (!postsRes.ok) {
+    throw new Error(
+      `[content] 拉取 ${base}/raw-posts 失败：${postsRes.status} ${postsRes.statusText}`,
+    )
+  }
+
+  const resume = (await resumeRes.json()) as Resume
+  const rawPosts = (await postsRes.json()) as RemotePost[]
+
+  if (!Array.isArray(rawPosts)) {
+    throw new Error('[content] /raw-posts 返回值不是数组')
+  }
+
+  await ensureHighlighter()
+
+  const parsed = rawPosts.map(({ slug, rawMarkdown }) => {
+    if (!slug || typeof rawMarkdown !== 'string') {
+      throw new Error(`[content] /raw-posts 中存在无效条目：${JSON.stringify(slug)}`)
+    }
+    // 复用 parsePost：传入 "<slug>.md" 让其按现有逻辑提取 slug 并渲染
+    return parsePost(`${slug}.md`, rawMarkdown)
+  })
+
+  const posts: Post[] = parsed
+    .filter((post) => !post.draft)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map(({ draft: _draft, ...post }) => post)
+
+  if (posts.length === 0 && rawPosts.length > 0) {
+    console.warn('[content] 远程内容全部为草稿，站点将没有文章')
+  }
+
+  return { resume, posts }
+}
+
 export default function contentPlugin(): Plugin {
   let root = process.cwd()
   let cached: string | null = null
 
   async function getModuleSource(): Promise<string> {
-    if (!cached) {
-      const data = await readContent(root)
-      cached = toModuleSource(data)
+    if (cached) return cached
+
+    // VITE_CONTENT_SOURCE=remote 时构建期从后端拉取，用于 CI 不含真实 content/ 的场景。
+    // 未设置或为 local 时读本地文件系统（npm run dev 默认走这条）。
+    const source = process.env.VITE_CONTENT_SOURCE ?? 'local'
+
+    if (source === 'remote') {
+      const baseUrl = process.env.VITE_REMOTE_CONTENT_URL
+      if (!baseUrl) {
+        throw new Error('[content] VITE_CONTENT_SOURCE=remote 时必须设置 VITE_REMOTE_CONTENT_URL')
+      }
+      cached = toModuleSource(await readRemoteContent(baseUrl))
+    } else {
+      cached = toModuleSource(await readContent(root))
     }
+
     return cached
   }
 
