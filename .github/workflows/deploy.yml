@@ -26,6 +26,11 @@ on:
         required: false
         default: ''
         type: string
+      remote_content_url:
+        description: 'api 模式的后端地址（留空用 Secret VITE_REMOTE_CONTENT_URL）。需提供 GET /resume 与 GET /raw-posts'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -60,12 +65,29 @@ jobs:
           test -f content/resume.json || { echo "::error::content 结构不正确，缺少 resume.json"; exit 1; }
           echo "已注入 $(find content -type f | wc -l) 个内容文件"
 
+      - name: 解析内容源配置
+        id: content
+        run: |
+          URL="${{ inputs.remote_content_url }}"
+          [ -z "$URL" ] && URL="${{ secrets.VITE_REMOTE_CONTENT_URL }}"
+          if [ "${{ inputs.source_type }}" = "api" ] && [ -z "$URL" ]; then
+            echo "::error::source_type=api 需要后端地址：请填写 remote_content_url 输入，或配置 Secret VITE_REMOTE_CONTENT_URL"
+            exit 1
+          fi
+          echo "remote_url=$URL" >> "$GITHUB_OUTPUT"
+          if [ -n "$URL" ]; then
+            echo "api 后端地址：$URL"
+            echo "将请求：$URL/resume 与 $URL/raw-posts"
+          else
+            echo "zip 模式，不使用远程后端"
+          fi
+
       - name: 构建静态站点
         run: npm run build
         env:
           # zip 模式读本地 content/；api 模式构建期从后端拉取
           VITE_CONTENT_SOURCE: ${{ inputs.source_type == 'api' && 'remote' || 'local' }}
-          VITE_REMOTE_CONTENT_URL: ${{ secrets.VITE_REMOTE_CONTENT_URL }}
+          VITE_REMOTE_CONTENT_URL: ${{ steps.content.outputs.remote_url }}
           VITE_DATA_SOURCE: local
 
       - name: 校验构建产物

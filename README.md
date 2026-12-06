@@ -611,6 +611,8 @@ npm run pack-content
 | `CONTENT_ZIP_BASE64` | zip 模式 | `npm run pack-content` 的 Base64 输出 |
 | `VITE_REMOTE_CONTENT_URL` | api 模式 | 后端地址，需提供 `/resume` 与 `/raw-posts` |
 
+> api 模式的后端地址也可在触发工作流时用 `remote_content_url` 输入临时覆盖，不必改 Secret。
+
 可选 Repository Variables：`VITE_SITE_URL`、`VITE_SITE_NAME`、`VITE_SITE_DESCRIPTION`、`VITE_FOOTER_TEXT`。
 
 > 要推送到第二个私有 ACR 仓库时，另建一组 `ALIYUN_ACR_PRIVATE_*` Secret，并在触发时用 `acr_registry` / `acr_namespace` 输入覆盖。
@@ -623,8 +625,13 @@ Actions → **Deploy to Aliyun ECS** → Run workflow：
 | --- | --- |
 | `source_type` | `zip` 或 `api` |
 | `image_name` | 镜像名，默认 `duxi-folio` |
-| `acr_registry` | 留空用 Secret |
-| `acr_namespace` | 留空用 Secret |
+| `acr_registry` | 留空用 Secret `ALIYUN_ACR_REGISTRY` |
+| `acr_namespace` | 留空用 Secret `ALIYUN_ACR_NAMESPACE` |
+| `remote_content_url` | `api` 模式的后端地址；留空用 Secret `VITE_REMOTE_CONTENT_URL` |
+
+> `source_type=api` 时若两处都没配后端地址，工作流会直接失败并提示，不会静默用示例内容构建。
+
+**`source_type=api` 时后端地址的两种来源**：触发时填 `remote_content_url`，或预先在 Secrets 里配 `VITE_REMOTE_CONTENT_URL`。前者优先，适合临时切换环境。
 
 ### 4. 在 ECS 上运行
 
